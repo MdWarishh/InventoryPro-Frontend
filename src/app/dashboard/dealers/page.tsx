@@ -86,12 +86,18 @@ export default function DealersPage() {
     finally { setFormLoading(false) }
   }
 
-  const handleDelete = async () => {
-    if (!deleteDealer) return
-    setDeleteLoading(true)
-    try { await dealersService.delete(deleteDealer.id); setDeleteDealer(null); load() }
-    finally { setDeleteLoading(false) }
+ const handleDelete = async () => {
+  if (!deleteDealer) return
+  setDeleteLoading(true)
+  try {
+    await dealersService.delete(deleteDealer.id)
+    setDeleteDealer(null)
+    load()
+    refetchStats()   // ← ye line add karo
+  } finally {
+    setDeleteLoading(false)
   }
+}
 
   const handleRefresh = () => { load(); refetchStats() }
 

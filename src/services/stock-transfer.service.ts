@@ -44,6 +44,9 @@ export const stockService = {
     await api.delete(`/stock/in/${id}`)
   },
 
+  removeUnsoldFromStockIn: async (id: string) =>
+  api.patch(`/stock/in/${id}/remove-unsold`, {}).then(res => res.data.data),
+
   stockOut: async (payload: StockOutPayload): Promise<StockOutRecord> => {
     const { data } = await api.post('/stock/out', payload)
     return data.data as StockOutRecord

@@ -87,11 +87,11 @@ export default function DealerCard({ dealer, onEdit, onDelete }: Props) {
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
-                  className="gap-2 text-sm cursor-pointer text-destructive focus:text-destructive"
-                  onClick={() => onDelete(dealer)}
-                >
-                  <Trash2 className="w-3.5 h-3.5" /> Deactivate
-                </DropdownMenuItem>
+  className="gap-2 text-sm cursor-pointer text-destructive focus:text-destructive"
+  onClick={() => onDelete(dealer)}
+>
+  <Trash2 className="w-3.5 h-3.5" /> Delete
+</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

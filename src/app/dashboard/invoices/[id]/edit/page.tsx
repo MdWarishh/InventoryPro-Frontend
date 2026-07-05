@@ -44,6 +44,15 @@ const emptyItem = (): LineItem => ({
   isDealerSerial: false, isManualProduct: false,
 })
 
+const emptyManualItem = (): LineItem => ({
+  productId: null, productName: '', sku: '',
+  quantity: 1, sellingPrice: 0, gstRate: 0,
+  hasSerialNumbers: false,
+  availableSerials: [], serialsLoading: false,
+  selectedSerialIds: [], showSerials: false,
+  isDealerSerial: false, isManualProduct: true,
+})
+
 const inputCls = `w-full px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg
   bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white
   placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors`
@@ -94,7 +103,7 @@ const [showDealerDrop, setShowDealerDrop] = useState(false)
 const [unbilledLoading, setUnbilledLoading] = useState(false)
 const [assignedProducts, setAssignedProducts] = useState<AssignedProduct[]>([])
 const [showProductPicker, setShowProductPicker] = useState(false)
-
+const [invoiceNumber, setInvoiceNumber] = useState('')
 
   const fmt = (n: number) => new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2 }).format(n)
 
@@ -133,6 +142,7 @@ const [showProductPicker, setShowProductPicker] = useState(false)
         setDiscount(inv.discount ?? 0)
         setNotes(inv.notes ?? '')
         setPaymentMode(inv.paymentMode ?? 'Cash')
+        setInvoiceNumber(inv.invoiceNumber ?? '')
 
         if (inv.date) {
           setDate(new Date(inv.date).toISOString().split('T')[0])
@@ -317,7 +327,7 @@ const filteredDealers = dealers.filter(d =>
         selectedSerialIds: alreadySelectedIds,
         showSerials: hasSerials,
         isDealerSerial: false,
-        isManualProduct: false,
+        isManualProduct: !so.productId, 
       })
       preFilledSearch.push(so.product?.name ?? so.productName ?? '')
     }
@@ -520,6 +530,13 @@ const addRow = () => {
   setDropLoading(p => [...p, false])
 }
 
+const addManualRow = () => {
+  setItems(p => [...p, emptyManualItem()])
+  setProductSearch(p => [...p, ''])
+  setProductResults(p => [...p, []])
+  setShowDropdown(p => [...p, false])
+  setDropLoading(p => [...p, false])
+}
 
   const removeRow = (idx: number) => {
   if (items.length === 1) return
@@ -560,6 +577,12 @@ const updateItem = (idx: number, field: keyof LineItem, val: number) => {
     if (!customerName.trim()) { setError('Customer name is required.'); return }
 
     for (const it of items) {
+      if (it.isManualProduct) {
+        if (!it.productName.trim()) {
+          setError('Please enter a name for the manual item.'); return
+        }
+        continue
+      }
       if (!isDealerInvoice && !it.productId) {
         setError('Please select a product for all rows.'); return
       }
@@ -575,6 +598,7 @@ const updateItem = (idx: number, field: keyof LineItem, val: number) => {
     try {
      const payload: CreateInvoicePayload = {
   branchId: invoice?.branchId ?? user?.branchId ?? '',
+    invoiceNumber: invoiceNumber.trim() || undefined,
   customerName, customerPhone, customerEmail, customerAddress,
   customerGST: customerGST || undefined,
   date, discount,
@@ -687,20 +711,21 @@ const updateItem = (idx: number, field: keyof LineItem, val: number) => {
         <div className="space-y-4">
 
           {/* Invoice date */}
-          <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5">
-            <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest mb-4">
-              Invoice Details
-            </h2>
-            <div className="w-52">
-              <label className="block text-xs font-medium text-gray-500 mb-1">Invoice Date</label>
-              <input
-                type="date"
-                value={date}
-                onChange={e => setDate(e.target.value)}
-                className={inputCls}
-              />
-            </div>
-          </div>
+         <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5">
+  <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest mb-4">
+    Invoice Details
+  </h2>
+  <div className="flex gap-4 flex-wrap">
+    <div className="w-52">
+      <label className="block text-xs font-medium text-gray-500 mb-1">Invoice Date</label>
+      <input type="date" value={date} onChange={e => setDate(e.target.value)} className={inputCls} />
+    </div>
+    <div className="w-52">
+      <label className="block text-xs font-medium text-gray-500 mb-1">Invoice Number</label>
+      <input value={invoiceNumber} onChange={e => setInvoiceNumber(e.target.value)} className={inputCls} />
+    </div>
+  </div>
+</div>
 
           {/* Customer */}
           <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5">
@@ -763,7 +788,19 @@ const updateItem = (idx: number, field: keyof LineItem, val: number) => {
                         )}
                       </label>
 
-                      {isDealerInvoice ? (
+                      {item.isManualProduct && !isDealerInvoice ? (
+                        // Normal-mode manual item — free text input
+                        <input
+                          value={item.productName}
+                          onChange={e => setItems(prev => {
+                            const n = [...prev]
+                            n[idx] = { ...n[idx], productName: e.target.value }
+                            return n
+                          })}
+                          placeholder="e.g. Physiotherapy Session"
+                          className={inputCls}
+                        />
+                      ) : isDealerInvoice ? (
                         // Dealer mode — product fixed (same as create flow)
                         <div className="px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 font-medium">
                           {item.productName}
@@ -945,10 +982,19 @@ const updateItem = (idx: number, field: keyof LineItem, val: number) => {
               ))}
             </div>
 
-       <button onClick={addRow}
-  className="mt-4 flex items-center gap-1.5 text-sm text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 transition-colors">
-  <Plus size={15} /> {isDealerInvoice ? 'Add Product' : 'Add Item'}
-</button>
+     <div className="mt-4 flex items-center gap-4">
+         <button onClick={addRow}
+           className="flex items-center gap-1.5 text-sm text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 transition-colors">
+           <Plus size={15} /> {isDealerInvoice ? 'Add Product' : 'Add Item'}
+         </button>
+         {!isDealerInvoice && (
+           <button onClick={addManualRow}
+             className="flex items-center gap-1.5 text-sm text-violet-600 dark:text-violet-400 hover:text-violet-800 transition-colors">
+             <Plus size={15} /> Add Manual Item
+           </button>
+         )}
+       </div>
+
 
 {showProductPicker && (
   <AddProductPicker

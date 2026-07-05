@@ -159,14 +159,15 @@ export default function DashboardPage() {
     [salesReport]
   )
 
-  const pieData = useMemo(() =>
-    (categories ?? []).map((cat, i) => ({
-      name: cat.name,
-      value: 1,
-      color: (cat as any).color || PIE_COLORS[i % PIE_COLORS.length],
-    })),
-    [categories]
-  )
+const pieData = useMemo(() =>
+  (categories ?? []).map((cat: any, i) => ({
+    name: cat.name,
+    value: cat._count?.products ?? 0,
+    count: cat._count?.products ?? 0,
+    color: cat.color || PIE_COLORS[i % PIE_COLORS.length],
+  })),
+  [categories]
+)
 
   const recentActivity = useMemo(() => {
     const ins  = (stats?.recentStockIns  ?? []).map((s) => ({ ...s, type: 'IN'  as const }))
@@ -266,7 +267,7 @@ export default function DashboardPage() {
         />
       <StatCard
   title="Sales This Month"
-  value={`${stats?.monthSales?.count ?? 0} sales`}
+  value={`${stats?.monthSales?.count ?? 0}`}
   sub="invoices raised this month"
   icon={<TrendingUp className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />}
   iconBg="bg-emerald-100 dark:bg-emerald-950/40"
@@ -451,14 +452,15 @@ export default function DashboardPage() {
               </ResponsiveContainer>
             )}
             {/* Legend */}
-            <div className="mt-2 space-y-1.5 max-h-28 overflow-y-auto pr-1">
-              {pieData.map((cat, i) => (
-                <div key={i} className="flex items-center gap-2 text-xs">
-                  <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: cat.color }} />
-                  <span className="text-muted-foreground truncate flex-1">{cat.name}</span>
-                </div>
-              ))}
-            </div>
+<div className="mt-2 space-y-1.5 max-h-28 overflow-y-auto pr-1">
+  {pieData.map((cat, i) => (
+    <div key={i} className="flex items-center gap-2 text-xs">
+      <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: cat.color }} />
+      <span className="text-muted-foreground truncate flex-1">{cat.name}</span>
+      <span className="text-foreground font-semibold tabular-nums shrink-0">{cat.count}</span>
+    </div>
+  ))}
+</div>
           </CardContent>
         </Card>
       </div>

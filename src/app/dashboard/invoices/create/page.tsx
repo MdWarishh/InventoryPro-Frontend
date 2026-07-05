@@ -2,7 +2,7 @@
 
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { createInvoice, getProductsInStock } from '@/services/invoice.service'
+import { createInvoice, getNextInvoiceNumber, getProductsInStock } from '@/services/invoice.service'
 import type { CreateInvoicePayload } from '@/types/invoices.types'
 import { productsService } from '@/services/products.service'
 import { serialService } from '@/services/serial.service'
@@ -54,6 +54,15 @@ const emptyItem = (): LineItem => ({
   isDealerSerial: false, isManualProduct: false,
 })
 
+const emptyManualItem = (): LineItem => ({
+  productId: null, productName: '', sku: '',
+  quantity: 1, sellingPrice: 0, gstRate: 0,
+  hasSerialNumbers: false,
+  availableSerials: [], serialsLoading: false,
+  selectedSerialIds: [], showSerials: false,
+  isDealerSerial: false, isManualProduct: true,
+})
+
 const inputCls = `w-full px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg
   bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white
   placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors`
@@ -99,6 +108,7 @@ const [showProductPicker, setShowProductPicker] = useState(false)
   const [modesLoading, setModesLoading] = useState(true)
   const [paymentModes, setPaymentModes] = useState<string[]>(['Cash'])
   const [paymentMode,  setPaymentMode]  = useState<string>('Cash')
+  const [invoiceNumber, setInvoiceNumber] = useState('')
 
   // Load dealers
   useEffect(() => {
@@ -335,6 +345,14 @@ const addRow = () => {
   setDropLoading(p => [...p, false])
 }
 
+const addManualRow = () => {
+  setItems(p => [...p, emptyManualItem()])
+  setProductSearch(p => [...p, ''])
+  setProductResults(p => [...p, []])
+  setShowDropdown(p => [...p, false])
+  setDropLoading(p => [...p, false])
+}
+
   const removeRow = (idx: number) => {
     if (items.length === 1) return
     setItems(p => p.filter((_, i) => i !== idx))
@@ -376,27 +394,32 @@ const addRow = () => {
 
     // Validation — dealer mode mein manual products (productId null) allowed hain
     for (const it of items) {
-      // Normal mode mein productId required
-      if (!isDealerMode && !it.productId) {
-        setError('Please select a product for all rows.')
-        return
-      }
-      // Dealer mode mein: productId ya productName dono mein se ek hona chahiye
-      if (isDealerMode && !it.productId && !it.productName) {
-        setError('Product name missing for one or more items.')
-        return
-      }
-      // Serial products mein selection required
-      if (it.hasSerialNumbers && it.selectedSerialIds.length === 0) {
-        setError(`Select serial numbers for "${it.productName}".`)
-        return
-      }
+  if (it.isManualProduct) {
+    if (!it.productName.trim()) {
+      setError('Please enter a name for the manual item.')
+      return
     }
+    continue // manual item ke liye baaki checks skip
+  }
+  if (!isDealerMode && !it.productId) {
+    setError('Please select a product for all rows.')
+    return
+  }
+  if (isDealerMode && !it.productId && !it.productName) {
+    setError('Product name missing for one or more items.')
+    return
+  }
+  if (it.hasSerialNumbers && it.selectedSerialIds.length === 0) {
+    setError(`Select serial numbers for "${it.productName}".`)
+    return
+  }
+}
 
     setSubmitting(true)
     try {
       const payload: CreateInvoicePayload = {
         branchId: user?.branchId ?? '',
+        ...(invoiceNumber.trim() && { invoiceNumber: invoiceNumber.trim() }),
         customerName, customerPhone, customerEmail, customerAddress,
         customerGST: customerGST || undefined,
         date, discount,
@@ -420,6 +443,14 @@ const addRow = () => {
       setSubmitting(false)
     }
   }
+
+
+  useEffect(() => {
+  if (!user?.branchId) return
+  getNextInvoiceNumber(user.branchId)
+    .then(num => setInvoiceNumber(num))
+    .catch(() => {})
+}, [user?.branchId])
 
   // ═══════════════════════════════════════════════════════════════════════════
   return (
@@ -453,13 +484,27 @@ const addRow = () => {
         <div className="space-y-4">
 
           {/* Invoice date */}
-          <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5">
-            <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest mb-4">Invoice Details</h2>
-            <div className="w-52">
-              <label className="block text-xs font-medium text-gray-500 mb-1">Invoice Date</label>
-              <input type="date" value={date} onChange={e => setDate(e.target.value)} className={inputCls} />
-            </div>
-          </div>
+       {/* Invoice date */}
+<div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5">
+  <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest mb-4">Invoice Details</h2>
+  <div className="flex gap-4 flex-wrap">
+    <div className="w-52">
+      <label className="block text-xs font-medium text-gray-500 mb-1">Invoice Date</label>
+      <input type="date" value={date} onChange={e => setDate(e.target.value)} className={inputCls} />
+    </div>
+    <div className="w-52">
+      <label className="block text-xs font-medium text-gray-500 mb-1">
+        Invoice Number <span className="text-gray-400 font-normal">(optional)</span>
+      </label>
+      <input
+        value={invoiceNumber}
+        onChange={e => setInvoiceNumber(e.target.value)}
+        placeholder="Auto-generated if left blank"
+        className={inputCls}
+      />
+    </div>
+  </div>
+</div>
 
           {/* Dealer (optional) */}
           <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5">
@@ -591,11 +636,22 @@ const addRow = () => {
                             )}
                           </label>
 
-                          {isDealerMode && (item.productId || item.productName) ? (
-                            // Dealer mode — readonly
-                            <div className="px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 font-medium">
-                              {item.productName}
-                            </div>
+                          {item.isManualProduct && !isDealerMode ? (
+  // Normal-mode manual item — free text input
+  <input
+    value={item.productName}
+    onChange={e => setItems(prev => {
+      const n = [...prev]
+      n[idx] = { ...n[idx], productName: e.target.value }
+      return n
+    })}
+    placeholder="e.g. Physiotherapy Session"
+    className={inputCls}
+  />
+) : isDealerMode && (item.productId || item.productName) ? (
+  <div className="px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 font-medium">
+    {item.productName}
+  </div>
                           ) : (
                             // Normal mode — search
                             <div className="relative">
@@ -792,10 +848,18 @@ const addRow = () => {
                   ))}
                 </div>
 
-      <button onClick={addRow}
-        className="mt-4 flex items-center gap-1.5 text-sm text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 transition-colors">
-        <Plus size={15} /> {isDealerMode ? 'Add Product' : 'Add Item'}
-      </button>
+     <div className="mt-4 flex items-center gap-4">
+  <button onClick={addRow}
+    className="flex items-center gap-1.5 text-sm text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 transition-colors">
+    <Plus size={15} /> {isDealerMode ? 'Add Product' : 'Add Item'}
+  </button>
+  {!isDealerMode && (
+    <button onClick={addManualRow}
+      className="flex items-center gap-1.5 text-sm text-violet-600 dark:text-violet-400 hover:text-violet-800 transition-colors">
+      <Plus size={15} /> Add Manual Item
+    </button>
+  )}
+</div>
     </>
   )}
 

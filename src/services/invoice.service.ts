@@ -36,6 +36,11 @@ export const resetCounter = async (branchId: string): Promise<void> => {
   await api.post('/invoices/reset-counter', { branchId })
 }
 
+export const getNextInvoiceNumber = async (branchId: string): Promise<string> => {
+  const { data } = await api.get('/invoices/next-number', { params: { branchId } })
+  return data.data?.invoiceNumber ?? ''
+}
+
 
 // PUT /api/invoices/:id
 export const updateInvoice = async (id: string, payload: CreateInvoicePayload): Promise<Invoice> => {

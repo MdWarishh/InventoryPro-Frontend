@@ -119,5 +119,6 @@ export interface CreateInvoicePayload {
   paymentMode?: string
   dealerId?: string           // dealer invoice flow ke liye
   isDealerInvoice?: boolean
+   invoiceNumber?: string
   items: CreateInvoiceItem[]
 }
