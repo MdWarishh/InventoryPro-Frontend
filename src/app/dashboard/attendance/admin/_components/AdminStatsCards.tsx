@@ -1,6 +1,6 @@
 'use client'
 
-import { Users, UserCheck, UserMinus, Clock } from 'lucide-react'
+import { Users, UserCheck, UserMinus, Clock, CalendarOff, AlertTriangle } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 
@@ -10,6 +10,8 @@ interface Stats {
   halfDay: number
   absent: number
   avgHours: number
+  leave?: number       // NEW — optional so this stays backward compatible if hook isn't updated yet
+  lateCount?: number   // NEW
 }
 
 interface Props {
@@ -46,6 +48,21 @@ const cards = (s: Stats) => [
     color: 'text-red-600',
     bg: 'bg-red-50 dark:bg-red-950/40',
   },
+  // NEW — only shown if hook provides it
+  ...(s.leave !== undefined ? [{
+    label: 'Leave',
+    value: s.leave,
+    icon: CalendarOff,
+    color: 'text-blue-600',
+    bg: 'bg-blue-50 dark:bg-blue-950/40',
+  }] : []),
+  ...(s.lateCount !== undefined ? [{
+    label: 'Late Check-ins',
+    value: s.lateCount,
+    icon: AlertTriangle,
+    color: 'text-orange-600',
+    bg: 'bg-orange-50 dark:bg-orange-950/40',
+  }] : []),
   {
     label: 'Avg Hours/Day',
     value: `${s.avgHours.toFixed(1)}h`,

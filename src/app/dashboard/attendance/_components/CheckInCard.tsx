@@ -1,9 +1,10 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { LogIn, LogOut, Clock, Timer } from 'lucide-react'
+import { LogIn, LogOut, Clock, Timer, Activity } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import { attendanceService } from '@/services/attendance.service'
 import { StatusBadge } from './StatusBadge'
@@ -102,10 +103,26 @@ export function CheckInCard({ onStatusChange }: Props = {}) {
   return (
     <Card className="border-0 shadow-md">
       <CardHeader className="pb-3">
-        <CardTitle className="text-base font-semibold flex items-center gap-2">
-          <Clock className="h-4 w-4 text-primary" />
-          Today's Attendance
-        </CardTitle>
+        <div className="flex items-center justify-between">
+          <CardTitle className="text-base font-semibold flex items-center gap-2">
+            <Clock className="h-4 w-4 text-primary" />
+            Today's Attendance
+          </CardTitle>
+          {/* NEW: live "currently working" indicator */}
+          {data?.currentlyCheckedIn && (
+            <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950 dark:text-emerald-400 dark:border-emerald-800 gap-1">
+              <Activity className="h-3 w-3 animate-pulse" />
+              Working
+            </Badge>
+          )}
+        </div>
+        {/* NEW: shows this user's own shift requirement, not a hardcoded 8h */}
+        {data?.minimumWorkingHours != null && (
+          <p className="text-xs text-muted-foreground mt-1">
+            Your shift requires <span className="font-medium text-foreground">{data.minimumWorkingHours}h/day</span>
+            {data.shiftSource === 'branch-settings' && ' (branch default — ask admin to assign you a shift)'}
+          </p>
+        )}
       </CardHeader>
       <CardContent className="space-y-5">
         {/* Times row */}
@@ -128,7 +145,7 @@ export function CheckInCard({ onStatusChange }: Props = {}) {
         {att && (
           <div className="flex items-center justify-between text-sm">
             <span className="text-muted-foreground">Status</span>
-            <StatusBadge status={att.status} />
+            <StatusBadge status={att.status} isLate={att.isLate} />
           </div>
         )}
 

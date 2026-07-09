@@ -73,6 +73,7 @@ export function AttendanceTable({ filters, onViewUser, onEditRecord }: Props) {
         <TableHeader>
           <TableRow className="bg-muted/40">
             <TableHead>Employee</TableHead>
+            <TableHead>Shift</TableHead>
             <TableHead>Date</TableHead>
             <TableHead>Check In</TableHead>
             <TableHead>Check Out</TableHead>
@@ -86,11 +87,14 @@ export function AttendanceTable({ filters, onViewUser, onEditRecord }: Props) {
           {records.map((r) => (
             <TableRow key={r.id} className="hover:bg-muted/30 transition-colors">
               <TableCell className="font-medium">{r.user.name}</TableCell>
+              <TableCell className="text-muted-foreground text-sm">
+                {r.shift ? `${r.shift.name} (${r.shift.minimumWorkingHours}h)` : 'Default'}
+              </TableCell>
               <TableCell className="text-muted-foreground">{fmtDate(r.date)}</TableCell>
               <TableCell>{fmt(r.checkInTime)}</TableCell>
               <TableCell>{fmt(r.checkOutTime)}</TableCell>
               <TableCell>{fmtHours(r.totalHours)}</TableCell>
-              <TableCell><StatusBadge status={r.status} /></TableCell>
+              <TableCell><StatusBadge status={r.status} isLate={r.isLate} /></TableCell>
               <TableCell>
                 <div className="flex items-center gap-1">
                   {/* Edit button — sirf super admin dikhega */}

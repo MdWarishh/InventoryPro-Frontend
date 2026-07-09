@@ -51,11 +51,13 @@ export interface CreateExpensePayload {
 export interface ExpenseFilters {
   startDate?: string
   endDate?: string
+  month?: number       // ← backend supports month+year directly too
+  year?: number        // ← year alone → whole year
   category?: string
   paymentMethod?: PaymentMethod
   page?: number
   limit?: number
-  branchId?: string   // ← ADD: branch filter for SUPER_ADMIN
+  branchId?: string    // branch filter for SUPER_ADMIN
 }
 
 export interface StatsFilters {
@@ -63,5 +65,5 @@ export interface StatsFilters {
   year?: number
   startDate?: string
   endDate?: string
-  branchId?: string   // ← ADD: branch filter for SUPER_ADMIN
+  branchId?: string    // branch filter for SUPER_ADMIN
 }

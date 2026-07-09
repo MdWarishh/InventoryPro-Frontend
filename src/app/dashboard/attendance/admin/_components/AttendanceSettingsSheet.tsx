@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Settings2, Save, Clock } from 'lucide-react'
+import { Settings2, Save, Clock, Info } from 'lucide-react'
 import {
   Sheet, SheetContent, SheetHeader,
   SheetTitle, SheetDescription,
@@ -75,9 +75,19 @@ export function AttendanceSettingsSheet({ open, onClose, onSaved }: Props) {
             Attendance Settings
           </SheetTitle>
           <SheetDescription>
-            Configure working hours and checkout restrictions for your branch.
+            Configure the default (fallback) working hours for your branch.
           </SheetDescription>
         </SheetHeader>
+
+        {/* NEW: clarifies relationship with Shifts */}
+        <div className="flex gap-2 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 px-3 py-2.5 mb-5 text-xs text-blue-700 dark:text-blue-400">
+          <Info className="h-4 w-4 shrink-0 mt-0.5" />
+          <span>
+            This only applies to staff who don't have a specific <strong>Shift</strong> assigned.
+            For staff with different working hours (e.g. 6hr vs 9hr), use <strong>Manage Shifts</strong> instead —
+            it gives more accurate per-person control.
+          </span>
+        </div>
 
         {loading ? (
           <div className="space-y-4">

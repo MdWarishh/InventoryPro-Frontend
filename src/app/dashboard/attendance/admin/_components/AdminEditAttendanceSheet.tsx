@@ -15,6 +15,7 @@ import {
   SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import { attendanceService } from '@/services/attendance.service'
 import type { AttendanceWithUser, AttendanceStatus } from '@/types/attendance.types'
@@ -88,12 +89,6 @@ export function AdminEditAttendanceSheet({ record, open, onClose, onSaved }: Pro
 
   return (
     <Sheet open={open} onOpenChange={onClose}>
-      {/* 
-        SheetContent ko flex column banaya:
-        - Header fixed top pe
-        - Middle scrollable
-        - Footer (Save button) fixed bottom pe
-      */}
       <SheetContent className="w-full sm:max-w-md flex flex-col p-0">
 
         {/* ── Fixed Header ── */}
@@ -107,6 +102,17 @@ export function AdminEditAttendanceSheet({ record, open, onClose, onSaved }: Pro
             <span className="mx-1.5 text-muted-foreground">·</span>
             <span>{dateLabel}</span>
           </SheetDescription>
+          {/* NEW: read-only shift + late context, helps admin decide the right status */}
+          <div className="flex items-center gap-2 pt-1 flex-wrap">
+            <Badge variant="outline" className="text-xs font-normal">
+              Shift: {record.shift ? `${record.shift.name} (${record.shift.minimumWorkingHours}h)` : 'Default (branch settings)'}
+            </Badge>
+            {record.isLate && (
+              <Badge variant="outline" className="text-xs font-normal bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950 dark:text-orange-400 dark:border-orange-800">
+                Late check-in
+              </Badge>
+            )}
+          </div>
         </SheetHeader>
 
         {/* ── Scrollable Body ── */}
@@ -160,7 +166,8 @@ export function AdminEditAttendanceSheet({ record, open, onClose, onSaved }: Pro
             </div>
 
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Dono times set hone par total hours aur status automatically recalculate ho jayega.
+              Dono times set hone par total hours aur status automatically recalculate ho jayega
+              (is user ke assigned shift ke hours ke hisaab se).
             </p>
 
             <Button

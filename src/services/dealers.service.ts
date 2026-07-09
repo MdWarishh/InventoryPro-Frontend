@@ -92,6 +92,24 @@ export const dealersService = {
     return data as StockSummaryRes
   },
 
+updateStockIn: async (id: string, stockInId: string, d: {
+  productId?: string
+  branchId?: string
+  quantity: number
+  costPrice: number
+  referenceNo?: string
+  notes?: string
+  serialNumberIds?: string[]
+}) => {
+  const { data } = await apiClient.put(`/dealers/${id}/stock-in/${stockInId}`, d)
+  return data as { data: StockInEntry; message: string }
+},
+
+deleteStockIn: async (id: string, stockInId: string) => {
+  const { data } = await apiClient.delete(`/dealers/${id}/stock-in/${stockInId}`)
+  return data as { message: string }
+},
+
   // GET /dealers/:id/serials?productId=xxx&branchId=xxx&productName=xxx
   // Returns serials — TRANSFERRED (real) + DEALER_HISTORICAL (inventory linked) + manual string serials
   getDealerSerials: async (id: string, productId?: string, branchId?: string, productName?: string) => {

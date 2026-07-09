@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { TrendingUp } from 'lucide-react'
+import { TrendingUp, AlertTriangle } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import type { Attendance } from '@/types/attendance.types'
 
@@ -63,10 +63,12 @@ export function TodayTimelineCard({ attendance }: Props) {
         <div className="relative">
           {/* Background track */}
           <div className="h-8 rounded-full bg-muted relative overflow-hidden">
-            {/* Work bar */}
+            {/* Work bar — orange tint if late, primary otherwise */}
             {barStart !== null && (
               <div
-                className="absolute top-0 h-full rounded-full bg-primary/80 transition-all duration-1000"
+                className={`absolute top-0 h-full rounded-full transition-all duration-1000 ${
+                  attendance?.isLate ? 'bg-orange-500/70' : 'bg-primary/80'
+                }`}
                 style={{ left: `${barStart}%`, width: `${Math.max(barWidth, 0.5)}%` }}
               />
             )}
@@ -89,7 +91,7 @@ export function TodayTimelineCard({ attendance }: Props) {
 
         {/* Legend */}
         {checkInMin !== null && (
-          <div className="flex items-center gap-4 text-xs text-muted-foreground">
+          <div className="flex items-center gap-4 text-xs text-muted-foreground flex-wrap">
             <span>
               <span className="font-medium text-foreground">In:</span>{' '}
               {fmtMin(checkInMin)}
@@ -103,6 +105,12 @@ export function TodayTimelineCard({ attendance }: Props) {
               <span>
                 <span className="font-medium text-foreground">Now:</span>{' '}
                 {fmtMin(nowMin)}
+              </span>
+            )}
+            {attendance?.isLate && (
+              <span className="flex items-center gap-1 text-orange-600 dark:text-orange-400">
+                <AlertTriangle className="h-3 w-3" />
+                Late check-in
               </span>
             )}
           </div>

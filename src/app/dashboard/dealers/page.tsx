@@ -38,7 +38,7 @@ export default function DealersPage() {
   const { branchId: globalBranchId } = useBranchFilter()
   const branches = useBranchStore((s) => s.branches)
 
-  // ── Overview Stats (naya) ───────────────────────────────────────────────
+  // ── Overview Stats ───────────────────────────────────────────────
   const { data: overviewStats, isLoading: statsLoading, refetch: refetchStats } = useQuery({
     queryKey: ['dealers-overview-stats', globalBranchId],
     queryFn: () => dealersService.getOverviewStats(globalBranchId || undefined),
@@ -75,29 +75,37 @@ export default function DealersPage() {
 
   const handleCreate = async (data: CreateDealerPayload) => {
     setFormLoading(true)
-    try { await dealersService.create(data); setFormOpen(false); load() }
-    finally { setFormLoading(false) }
+    try {
+      await dealersService.create(data)
+      setFormOpen(false)
+      load()
+      refetchStats()
+    } finally { setFormLoading(false) }
   }
 
   const handleUpdate = async (data: CreateDealerPayload) => {
     if (!editDealer) return
     setFormLoading(true)
-    try { await dealersService.update(editDealer.id, data); setEditDealer(null); load() }
-    finally { setFormLoading(false) }
+    try {
+      await dealersService.update(editDealer.id, data)
+      setEditDealer(null)
+      load()
+      refetchStats()
+    } finally { setFormLoading(false) }
   }
 
- const handleDelete = async () => {
-  if (!deleteDealer) return
-  setDeleteLoading(true)
-  try {
-    await dealersService.delete(deleteDealer.id)
-    setDeleteDealer(null)
-    load()
-    refetchStats()   // ← ye line add karo
-  } finally {
-    setDeleteLoading(false)
+  const handleDelete = async () => {
+    if (!deleteDealer) return
+    setDeleteLoading(true)
+    try {
+      await dealersService.delete(deleteDealer.id)
+      setDeleteDealer(null)
+      load()
+      refetchStats()
+    } finally {
+      setDeleteLoading(false)
+    }
   }
-}
 
   const handleRefresh = () => { load(); refetchStats() }
 
@@ -144,6 +152,7 @@ export default function DealersPage() {
           {[
             {
               label: 'Total Wholesale Revenue',
+              sub: 'This Year',
               value: fmtFull(stats?.totalWholesaleRevenue ?? 0),
               icon: IndianRupee,
               iconBg: 'bg-indigo-100 dark:bg-indigo-950/40',
@@ -151,13 +160,15 @@ export default function DealersPage() {
             },
             {
               label: 'Total Sale',
-              value: fmtFull(stats?.totalSale ?? 0),
+              sub: 'This Month',
+              value: (stats?.totalSaleCount ?? 0).toLocaleString('en-IN'),
               icon: TrendingUp,
               iconBg: 'bg-emerald-100 dark:bg-emerald-950/40',
               color: 'text-emerald-600 dark:text-emerald-400',
             },
             {
               label: 'All Profit',
+              sub: 'All Time',
               value: fmtFull(stats?.allProfit ?? 0),
               icon: Wallet,
               iconBg: (stats?.allProfit ?? 0) >= 0 ? 'bg-sky-100 dark:bg-sky-950/40' : 'bg-destructive/10',
@@ -165,6 +176,7 @@ export default function DealersPage() {
             },
             {
               label: 'Products in Hand',
+              sub: undefined,
               value: (stats?.productsInHand ?? 0).toLocaleString('en-IN'),
               icon: Package,
               iconBg: 'bg-violet-100 dark:bg-violet-950/40',
@@ -172,12 +184,13 @@ export default function DealersPage() {
             },
             {
               label: 'Low Stock Items',
+              sub: undefined,
               value: (stats?.lowStockItems ?? 0).toLocaleString('en-IN'),
               icon: AlertTriangle,
               iconBg: 'bg-amber-100 dark:bg-amber-950/40',
               color: 'text-amber-600 dark:text-amber-400',
             },
-          ].map(({ label, value, icon: Icon, iconBg, color }) => (
+          ].map(({ label, sub, value, icon: Icon, iconBg, color }) => (
             <Card key={label} className="hover:shadow-sm transition-shadow">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between mb-2">
@@ -186,10 +199,16 @@ export default function DealersPage() {
                     <Icon className={`w-3.5 h-3.5 ${color}`} />
                   </div>
                 </div>
-                {statsLoading
-                  ? <Skeleton className="h-6 w-24 mt-1" />
-                  : <p className={`text-lg font-black tabular-nums ${color}`}>{value}</p>
-                }
+                {statsLoading ? (
+                  <Skeleton className="h-6 w-24 mt-1" />
+                ) : (
+                  <>
+                    <p className={`text-lg font-black tabular-nums ${color}`}>{value}</p>
+                    {sub && (
+                      <p className="text-[10px] text-muted-foreground mt-0.5">{sub}</p>
+                    )}
+                  </>
+                )}
               </CardContent>
             </Card>
           ))}

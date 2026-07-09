@@ -21,6 +21,8 @@ export interface Dealer {
   }
   stockIns?: StockInEntry[]
   stockOuts?: StockOutEntry[]
+  stockValue?: number  
+  profit?: number      
 }
 
 export interface Product {
@@ -254,7 +256,7 @@ export interface HistoryFilters {
 
 export interface DealersOverviewStats {
   totalWholesaleRevenue: number
-  totalSale: number
+  totalSaleCount: number   
   allProfit: number
   productsInHand: number
   lowStockItems: number
@@ -334,7 +336,7 @@ export interface AssignedProduct {
 }
 
 export interface AssignedProductsRes {
-  data: {
+  data: { 
     dealer: Pick<Dealer, 'id' | 'name' | 'phone' | 'email' | 'address' | 'gstNumber'>
     products: AssignedProduct[]
   }

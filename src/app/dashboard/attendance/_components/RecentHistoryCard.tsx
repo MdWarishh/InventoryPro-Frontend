@@ -75,7 +75,7 @@ export function RecentHistoryCard({ userId }: Props) {
                 </div>
                 <div className="flex items-center gap-2 text-right">
                   <span className="text-xs text-muted-foreground">{fmtHours(r.totalHours)}</span>
-                  <StatusBadge status={r.status} />
+                  <StatusBadge status={r.status} isLate={r.isLate} />
                 </div>
               </div>
             ))}

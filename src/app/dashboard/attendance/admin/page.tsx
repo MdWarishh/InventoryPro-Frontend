@@ -11,6 +11,7 @@ import { AdminStatsCards } from './_components/AdminStatsCards'
 import { AdminFiltersBar } from './_components/AdminFiltersBar'
 import { AttendanceSettingsSheet } from './_components/AttendanceSettingsSheet'
 import { AdminEditAttendanceSheet } from './_components/AdminEditAttendanceSheet'
+import { ShiftManagementSheet } from './_components/ShiftManagementSheet'
 import { useAttendanceStats } from '@/hooks/useAttendanceStats'
 import { useBranchFilter } from '@/hooks/useBranchFilter'
 import { useBranchStore } from '@/store/branch.store'
@@ -22,9 +23,11 @@ export default function AdminAttendancePage() {
   const [month, setMonth] = useState(now.getMonth() + 1)
   const [year, setYear] = useState(now.getFullYear())
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [shiftsOpen, setShiftsOpen] = useState(false)          // NEW
   const [calendarUser, setCalendarUser] = useState<{ id: string; name: string } | null>(null)
-  const [editRecord, setEditRecord] = useState<AttendanceWithUser | null>(null)  // ← NEW
+  const [editRecord, setEditRecord] = useState<AttendanceWithUser | null>(null)
   const [autoAbsentLoading, setAutoAbsentLoading] = useState(false)
+  const [exportLoading, setExportLoading] = useState(false)    // NEW
   const [tableKey, setTableKey] = useState(0)
 
   const { branchId: globalBranchId } = useBranchFilter()
@@ -55,6 +58,21 @@ export default function AdminAttendancePage() {
     }
   }
 
+  // NEW: download monthly CSV report for current filters
+  const handleExport = async () => {
+    setExportLoading(true)
+    try {
+      await attendanceService.exportMonthlyReport({
+        month, year, branchId: globalBranchId || undefined,
+      })
+      toast.success('Report downloaded!')
+    } catch {
+      toast.error('Failed to export report')
+    } finally {
+      setExportLoading(false)
+    }
+  }
+
   const handleSettingsSaved = () => {
     setTableKey((k) => k + 1)
     refetchStats()
@@ -62,6 +80,12 @@ export default function AdminAttendancePage() {
 
   // Edit save hone ke baad table + stats refresh karo
   const handleEditSaved = () => {
+    setTableKey((k) => k + 1)
+    refetchStats()
+  }
+
+  // NEW: shift create/edit/delete hone ke baad table refresh (isLate/status recalculation reflect ho)
+  const handleShiftsChanged = () => {
     setTableKey((k) => k + 1)
     refetchStats()
   }
@@ -122,18 +146,16 @@ export default function AdminAttendancePage() {
             setYear(now.getFullYear())
             setTableKey((k) => k + 1)
           }}
+          onManageShifts={() => setShiftsOpen(true)}
+          onExport={handleExport}
+          exportLoading={exportLoading}
         />
 
-        {/*
-          AttendanceTable ko onEditRecord prop pass karo.
-          Table mein har row pe edit button dikhao (pencil icon).
-          Wo button click hone pe yahan setEditRecord call hoga.
-        */}
         <AttendanceTable
           key={tableKey}
           filters={filters}
           onViewUser={(id, name) => setCalendarUser({ id, name })}
-          onEditRecord={(record) => setEditRecord(record)}  // ← NEW prop
+          onEditRecord={(record) => setEditRecord(record)}
         />
       </div>
 
@@ -144,6 +166,13 @@ export default function AdminAttendancePage() {
         onSaved={handleSettingsSaved}
       />
 
+      {/* NEW: Shift management sheet */}
+      <ShiftManagementSheet
+        open={shiftsOpen}
+        onClose={() => setShiftsOpen(false)}
+        onChanged={handleShiftsChanged}
+      />
+
       {/* User calendar sheet */}
       <UserCalendarSheet
         userId={calendarUser?.id ?? null}
@@ -152,7 +181,7 @@ export default function AdminAttendancePage() {
         onClose={() => setCalendarUser(null)}
       />
 
-      {/* NEW: Edit attendance sheet — sirf super admin ke liye */}
+      {/* Edit attendance sheet — sirf super admin ke liye */}
       <AdminEditAttendanceSheet
         record={editRecord}
         open={!!editRecord}

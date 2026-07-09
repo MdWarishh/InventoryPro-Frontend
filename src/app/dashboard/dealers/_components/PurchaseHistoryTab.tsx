@@ -1,35 +1,28 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
-import { Package, AlertCircle, Loader2, IndianRupee, TrendingDown, Hash, BarChart3 } from 'lucide-react'
+import { Package, AlertCircle, Loader2, IndianRupee, Hash, BarChart3, Pencil, Trash2 } from 'lucide-react'
 import { dealersService } from '@/services/dealers.service'
 import type { StockInEntry } from '@/types/dealers.types'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
+  Card, CardContent, CardHeader, CardTitle, CardDescription,
 } from '@/components/ui/card'
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table'
 import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts'
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel,
+  AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
+  AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { toast } from 'sonner'
+import EditStockInModal from './EditStockInModal'
 
 interface Props { dealerId: string }
 
@@ -39,6 +32,10 @@ export default function PurchaseHistoryTab({ dealerId }: Props) {
   const [totalQty, setTotalQty] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
+  const [editTarget, setEditTarget] = useState<StockInEntry | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<StockInEntry | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
   const load = useCallback(async () => {
     try {
@@ -64,7 +61,6 @@ export default function PurchaseHistoryTab({ dealerId }: Props) {
   const fmtShortDate = (d: string) =>
     new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
 
-  // Chart data — last 10 transactions grouped by date
   const chartData = [...history]
     .slice(0, 10)
     .reverse()
@@ -73,6 +69,26 @@ export default function PurchaseHistoryTab({ dealerId }: Props) {
       amount: item.purchasePrice * item.quantity,
       qty: item.quantity,
     }))
+
+  const handleDeleteConfirm = async () => {
+    if (!deleteTarget) return
+    setDeleting(true)
+    try {
+      await dealersService.deleteStockIn(dealerId, deleteTarget.id)
+      toast.success('Stock-in record deleted. Stock returned to branch.')
+      setDeleteTarget(null)
+      load()
+    } catch (e: any) {
+      toast.error(e?.response?.data?.message || 'Failed to delete record.')
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  const handleEditSuccess = () => {
+    setEditTarget(null)
+    load()
+  }
 
   if (loading) {
     return (
@@ -201,6 +217,7 @@ export default function PurchaseHistoryTab({ dealerId }: Props) {
                       <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground text-right">Cost</TableHead>
                       <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground text-right">Total</TableHead>
                       <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Ref</TableHead>
+                      <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground w-20">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -224,6 +241,24 @@ export default function PurchaseHistoryTab({ dealerId }: Props) {
                           {fmt(item.purchasePrice * item.quantity)}
                         </TableCell>
                         <TableCell className="text-xs text-muted-foreground font-mono">{item.referenceNo || '—'}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-1">
+                            <Button
+                              variant="ghost" size="icon"
+                              className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                              onClick={() => setEditTarget(item)}
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </Button>
+                            <Button
+                              variant="ghost" size="icon"
+                              className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                              onClick={() => setDeleteTarget(item)}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </Button>
+                          </div>
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -233,6 +268,42 @@ export default function PurchaseHistoryTab({ dealerId }: Props) {
           </Card>
         </>
       )}
+
+      {/* ── Edit Modal ── */}
+      {editTarget && (
+        <EditStockInModal
+          dealerId={dealerId}
+          stockIn={editTarget}
+          open={!!editTarget}
+          onClose={() => setEditTarget(null)}
+          onSuccess={handleEditSuccess}
+        />
+      )}
+
+      {/* ── Delete Confirm ── */}
+      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Stock-In Record?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will delete the record for{' '}
+              <span className="font-medium text-foreground">{deleteTarget?.product.name}</span>{' '}
+              (qty: {deleteTarget?.quantity}) and return the stock back to your branch inventory.
+              This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={handleDeleteConfirm}
+              disabled={deleting}
+            >
+              {deleting ? 'Deleting…' : 'Delete'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

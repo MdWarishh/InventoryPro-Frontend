@@ -152,16 +152,6 @@ export default function StockSummaryTab({ dealerId, dealerName }: Props) {
             <Button
               size="sm"
               variant="outline"
-              onClick={() => setSaleOpen(true)}
-              disabled={totalBalance === 0 || loading}
-              className="gap-1.5 border-emerald-200 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 dark:border-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-950/40 disabled:opacity-40"
-            >
-              <TrendingUp className="w-3.5 h-3.5" />
-              Record Sale
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
               onClick={() => setReturnOpen(true)}
               disabled={totalBalance === 0 || loading}
               className="gap-1.5 border-amber-200 text-amber-700 hover:bg-amber-50 hover:text-amber-800 dark:border-amber-800 dark:text-amber-400 dark:hover:bg-amber-950/40 disabled:opacity-40"

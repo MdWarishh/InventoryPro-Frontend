@@ -103,6 +103,30 @@ export function useCreateExpense(onSuccess?: () => void) {
   return { create, isSubmitting }
 }
 
+// ─── useUpdateExpense ────────────────────────────────────────────────────────
+
+export function useUpdateExpense(onSuccess?: () => void) {
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const update = async (id: string, payload: Partial<CreateExpensePayload>) => {
+    setIsSubmitting(true)
+    try {
+      await expensesService.update(id, payload)
+      toast.success('Expense updated!')
+      onSuccess?.()
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        'Failed to update expense.'
+      toast.error(msg)
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  return { update, isSubmitting }
+}
+
 // ─── useDeleteExpense ────────────────────────────────────────────────────────
 
 export function useDeleteExpense(onSuccess?: () => void) {

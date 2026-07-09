@@ -3,8 +3,8 @@
 import { useRouter } from 'next/navigation'
 import {
   Building2, Phone, Mail, MapPin, Hash,
-  Package, TrendingUp, FileText, MoreVertical,
-  Pencil, Trash2, Eye, ArrowRight,
+  Package, TrendingUp, MoreVertical,
+  Pencil, Trash2, Eye, ArrowRight, IndianRupee,
 } from 'lucide-react'
 import type { Dealer } from '@/types/dealers.types'
 import { Card, CardContent } from '@/components/ui/card'
@@ -23,6 +23,9 @@ interface Props {
   onDelete: (dealer: Dealer) => void
 }
 
+const fmtINR = (n: number) =>
+  new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n)
+
 export default function DealerCard({ dealer, onEdit, onDelete }: Props) {
   const router = useRouter()
 
@@ -32,6 +35,9 @@ export default function DealerCard({ dealer, onEdit, onDelete }: Props) {
     .map((w) => w[0])
     .join('')
     .toUpperCase()
+
+  const profit = dealer.profit ?? 0
+  const isProfitPositive = profit >= 0
 
   return (
     <Card
@@ -87,11 +93,11 @@ export default function DealerCard({ dealer, onEdit, onDelete }: Props) {
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
-  className="gap-2 text-sm cursor-pointer text-destructive focus:text-destructive"
-  onClick={() => onDelete(dealer)}
->
-  <Trash2 className="w-3.5 h-3.5" /> Delete
-</DropdownMenuItem>
+                  className="gap-2 text-sm cursor-pointer text-destructive focus:text-destructive"
+                  onClick={() => onDelete(dealer)}
+                >
+                  <Trash2 className="w-3.5 h-3.5" /> Delete
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -132,10 +138,26 @@ export default function DealerCard({ dealer, onEdit, onDelete }: Props) {
             <span className="text-emerald-500/70">Sales</span>
           </div>
           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs bg-violet-50 border-violet-100 dark:bg-violet-950/20 dark:border-violet-900">
-            <FileText className="w-3 h-3 text-violet-500" />
-            <span className="font-semibold tabular-nums text-violet-700 dark:text-violet-400">{dealer._count?.invoices ?? 0}</span>
-            <span className="text-violet-500/70">Invoices</span>
+            <IndianRupee className="w-3 h-3 text-violet-500" />
+            <span className="font-semibold tabular-nums text-violet-700 dark:text-violet-400">
+              {fmtINR(dealer.stockValue ?? 0)}
+            </span>
+            <span className="text-violet-500/70">Stock Value</span>
           </div>
+        </div>
+
+        {/* ── All-Time Profit ── */}
+        <div className={`flex items-center justify-between px-3 py-2 rounded-lg border text-xs ${
+          isProfitPositive
+            ? 'bg-sky-50 border-sky-100 dark:bg-sky-950/20 dark:border-sky-900'
+            : 'bg-destructive/10 border-destructive/20'
+        }`}>
+          <span className={`font-medium ${isProfitPositive ? 'text-sky-600 dark:text-sky-400' : 'text-destructive'}`}>
+            All-Time Profit
+          </span>
+          <span className={`font-bold tabular-nums ${isProfitPositive ? 'text-sky-700 dark:text-sky-400' : 'text-destructive'}`}>
+            {fmtINR(profit)}
+          </span>
         </div>
 
         {/* ── Hover CTA ── */}

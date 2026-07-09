@@ -1,8 +1,10 @@
 'use client'
 
+import { useState } from 'react'
 import { PackageOpen } from 'lucide-react'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { ExpenseListItem } from './ExpenseListItem'
+import { EditExpenseDialog } from './EditExpenseDialog'
 import { useDeleteExpense } from '@/hooks/useExpenses'
 import type { Expense } from '@/types/expenses.types'
 
@@ -70,60 +72,72 @@ function ListSkeleton() {
 interface Props {
   expenses: Expense[]
   isLoading: boolean
-  onDeleted: () => void
-  canDelete: boolean   // ← permission prop
+  onChanged: () => void   // ← fires after a successful edit OR delete (refetch list + stats)
+  canDelete: boolean
+  canEdit: boolean        // ← NEW: permission prop
 }
 
-export function ExpenseList({ expenses, isLoading, onDeleted, canDelete }: Props) {
-  const { remove, deletingId } = useDeleteExpense(onDeleted)
+export function ExpenseList({ expenses, isLoading, onChanged, canDelete, canEdit }: Props) {
+  const { remove, deletingId } = useDeleteExpense(onChanged)
+  const [editingExpense, setEditingExpense] = useState<Expense | null>(null)
 
   return (
-    <Card className="border-0 shadow-sm bg-white dark:bg-zinc-900">
-      <CardHeader className="px-5 pt-5 pb-0">
-        <div className="flex items-center justify-between">
-          <p className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">Expenses</p>
-          {!isLoading && (
-            <span className="text-xs text-zinc-400">{expenses.length} entries</span>
-          )}
-        </div>
-      </CardHeader>
-
-      <CardContent className="px-1 py-2">
-        {isLoading ? (
-          <ListSkeleton />
-        ) : expenses.length === 0 ? (
-          <EmptyState />
-        ) : (
-          <div className="divide-y divide-zinc-100 dark:divide-zinc-800/50">
-            {groupByDay(expenses).map(([date, group]) => {
-              const dayTotal = group.reduce((s, e) => s + e.amount, 0)
-              return (
-                <div key={date}>
-                  <div className="flex items-center justify-between px-5 py-2 sticky top-0 bg-zinc-50/80 dark:bg-zinc-800/60 backdrop-blur-sm z-10">
-                    <span className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
-                      {formatDayLabel(date)}
-                    </span>
-                    <span className="text-xs font-bold text-zinc-700 dark:text-zinc-300">
-                      {fmt(dayTotal)}
-                    </span>
-                  </div>
-                  <div>
-                    {group.map((expense) => (
-                      <ExpenseListItem
-                        key={expense.id}
-                        expense={expense}
-                        deletingId={deletingId}
-                        onDelete={remove}
-                        canDelete={canDelete}   // ← pass down
-                      />
-                    ))}
-                  </div>
-                </div>
-              )
-            })}
+    <>
+      <Card className="border-0 shadow-sm bg-white dark:bg-zinc-900">
+        <CardHeader className="px-5 pt-5 pb-0">
+          <div className="flex items-center justify-between">
+            <p className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">Expenses</p>
+            {!isLoading && (
+              <span className="text-xs text-zinc-400">{expenses.length} entries</span>
+            )}
           </div>
-        )}
-      </CardContent>
-    </Card>
+        </CardHeader>
+
+        <CardContent className="px-1 py-2">
+          {isLoading ? (
+            <ListSkeleton />
+          ) : expenses.length === 0 ? (
+            <EmptyState />
+          ) : (
+            <div className="divide-y divide-zinc-100 dark:divide-zinc-800/50">
+              {groupByDay(expenses).map(([date, group]) => {
+                const dayTotal = group.reduce((s, e) => s + e.amount, 0)
+                return (
+                  <div key={date}>
+                    <div className="flex items-center justify-between px-5 py-2 sticky top-0 bg-zinc-50/80 dark:bg-zinc-800/60 backdrop-blur-sm z-10">
+                      <span className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                        {formatDayLabel(date)}
+                      </span>
+                      <span className="text-xs font-bold text-zinc-700 dark:text-zinc-300">
+                        {fmt(dayTotal)}
+                      </span>
+                    </div>
+                    <div>
+                      {group.map((expense) => (
+                        <ExpenseListItem
+                          key={expense.id}
+                          expense={expense}
+                          deletingId={deletingId}
+                          onDelete={remove}
+                          onEdit={setEditingExpense}
+                          canDelete={canDelete}
+                          canEdit={canEdit}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <EditExpenseDialog
+        expense={editingExpense}
+        onOpenChange={(open) => { if (!open) setEditingExpense(null) }}
+        onSuccess={onChanged}
+      />
+    </>
   )
 }

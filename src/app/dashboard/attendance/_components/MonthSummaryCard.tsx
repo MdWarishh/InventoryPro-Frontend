@@ -15,6 +15,8 @@ export function MonthSummaryCard({ userId }: Props) {
     present: number
     halfDay: number
     absent: number
+    leave: number
+    lateCount: number
     totalHours: number
   } | null>(null)
   const [loading, setLoading] = useState(true)
@@ -40,17 +42,19 @@ export function MonthSummaryCard({ userId }: Props) {
       </CardHeader>
       <CardContent>
         {loading || !data ? (
-          <div className="grid grid-cols-2 gap-2">
-            {Array.from({ length: 4 }).map((_, i) => (
+          <div className="grid grid-cols-3 gap-2">
+            {Array.from({ length: 6 }).map((_, i) => (
               <Skeleton key={i} className="h-16 rounded-xl" />
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             {[
               { label: 'Present', value: data.present, color: 'text-emerald-600', bg: 'bg-emerald-50 dark:bg-emerald-950/40' },
               { label: 'Half Day', value: data.halfDay, color: 'text-amber-600', bg: 'bg-amber-50 dark:bg-amber-950/40' },
               { label: 'Absent', value: data.absent, color: 'text-red-600', bg: 'bg-red-50 dark:bg-red-950/40' },
+              { label: 'Leave', value: data.leave, color: 'text-blue-600', bg: 'bg-blue-50 dark:bg-blue-950/40' },
+              { label: 'Late Days', value: data.lateCount, color: 'text-orange-600', bg: 'bg-orange-50 dark:bg-orange-950/40' },
               { label: 'Total Hours', value: `${Math.round(data.totalHours)}h`, color: 'text-primary', bg: 'bg-primary/5' },
             ].map((s) => (
               <div key={s.label} className={`rounded-xl p-3 ${s.bg} text-center`}>

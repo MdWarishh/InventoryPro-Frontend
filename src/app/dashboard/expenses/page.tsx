@@ -37,11 +37,12 @@ function NoAccess() {
 
 interface TabProps {
   canCreate: boolean
+  canEdit: boolean
   canDelete: boolean
   branchId: string | null
 }
 
-function CurrentMonthTab({ canCreate, canDelete, branchId }: TabProps) {
+function CurrentMonthTab({ canCreate, canEdit, canDelete, branchId }: TabProps) {
   const { startDate, endDate, month, year } = getCurrentMonthRange()
   const [key, setKey] = useState(0)
   const refresh = useCallback(() => setKey((k) => k + 1), [])
@@ -58,7 +59,7 @@ function CurrentMonthTab({ canCreate, canDelete, branchId }: TabProps) {
     ...(branchId ? { branchId } : {}),
   })
 
-  const handleSuccess = () => {
+  const handleChanged = () => {
     refetchList()
     refetchStats()
     refresh()
@@ -72,12 +73,13 @@ function CurrentMonthTab({ canCreate, canDelete, branchId }: TabProps) {
   return (
     <div className="space-y-4">
       <ExpenseStatsCards stats={stats} isLoading={statsLoading} label={monthLabel} />
-      {canCreate && <AddExpenseForm onSuccess={handleSuccess} />}
+      {canCreate && <AddExpenseForm onSuccess={handleChanged} />}
       <ExpenseList
         key={key}
         expenses={expenses}
         isLoading={listLoading}
-        onDeleted={handleSuccess}
+        onChanged={handleChanged}
+        canEdit={canEdit}
         canDelete={canDelete}
       />
     </div>
@@ -86,7 +88,7 @@ function CurrentMonthTab({ canCreate, canDelete, branchId }: TabProps) {
 
 // ─── History Tab ──────────────────────────────────────────────────────────────
 
-function HistoryTab({ canDelete, branchId }: { canDelete: boolean; branchId: string | null }) {
+function HistoryTab({ canEdit, canDelete, branchId }: { canEdit: boolean; canDelete: boolean; branchId: string | null }) {
   const [listFilters, setListFilters] = useState<ExpenseFilters>({})
   const [statsFilters, setStatsFilters] = useState<StatsFilters>({})
   const [key, setKey] = useState(0)
@@ -112,6 +114,11 @@ function HistoryTab({ canDelete, branchId }: { canDelete: boolean; branchId: str
     setKey((k) => k + 1)
   }
 
+  const handleChanged = () => {
+    refetchList()
+    refetchStats()
+  }
+
   return (
     <div className="space-y-4">
       <HistoryFilters onFilter={handleFilter} isHistory />
@@ -120,7 +127,8 @@ function HistoryTab({ canDelete, branchId }: { canDelete: boolean; branchId: str
         key={key}
         expenses={expenses}
         isLoading={listLoading}
-        onDeleted={() => { refetchList(); refetchStats() }}
+        onChanged={handleChanged}
+        canEdit={canEdit}
         canDelete={canDelete}
       />
     </div>
@@ -145,6 +153,7 @@ export default function ExpensesPage() {
 
   const canView   = hasPermission('EXPENSES', 'canView')
   const canCreate = hasPermission('EXPENSES', 'canCreate')
+  const canEdit   = hasPermission('EXPENSES', 'canEdit')
   const canDelete = hasPermission('EXPENSES', 'canDelete')
 
   if (!canView) return <NoAccess />
@@ -191,6 +200,7 @@ export default function ExpensesPage() {
           <TabsContent value="current" className="mt-4">
             <CurrentMonthTab
               canCreate={canCreate}
+              canEdit={canEdit}
               canDelete={canDelete}
               branchId={branchId}
             />
@@ -198,6 +208,7 @@ export default function ExpensesPage() {
 
           <TabsContent value="history" className="mt-4">
             <HistoryTab
+              canEdit={canEdit}
               canDelete={canDelete}
               branchId={branchId}
             />

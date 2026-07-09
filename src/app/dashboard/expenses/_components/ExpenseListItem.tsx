@@ -1,6 +1,6 @@
 'use client'
 
-import { Trash2, Loader2, Tag, StickyNote } from 'lucide-react'
+import { Trash2, Pencil, Loader2, Tag, StickyNote } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   AlertDialog,
@@ -37,10 +37,12 @@ interface Props {
   expense: Expense
   deletingId: string | null
   onDelete: (id: string) => void
-  canDelete: boolean   // ← permission prop
+  onEdit: (expense: Expense) => void   // ← NEW: opens the Edit dialog
+  canDelete: boolean
+  canEdit: boolean                     // ← NEW: permission prop
 }
 
-export function ExpenseListItem({ expense, deletingId, onDelete, canDelete }: Props) {
+export function ExpenseListItem({ expense, deletingId, onDelete, onEdit, canDelete, canEdit }: Props) {
   const isDeleting = deletingId === expense.id
 
   return (
@@ -79,15 +81,26 @@ export function ExpenseListItem({ expense, deletingId, onDelete, canDelete }: Pr
         </div>
       </div>
 
-      {/* Payment badge + delete (only if canDelete) */}
-      <div className="flex items-center gap-2 shrink-0">
+      {/* Payment badge + edit + delete */}
+      <div className="flex items-center gap-1 shrink-0">
         <span
-          className={`hidden sm:inline-flex text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-md border ${
+          className={`hidden sm:inline-flex text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-md border mr-1 ${
             PM_COLORS[expense.paymentMethod] || PM_COLORS.OTHER
           }`}
         >
           {expense.paymentMethod}
         </span>
+
+        {canEdit && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 text-zinc-400 hover:text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-900/20 group-hover:opacity-100 transition-opacity"
+            onClick={() => onEdit(expense)}
+          >
+            <Pencil className="w-3.5 h-3.5" />
+          </Button>
+        )}
 
         {canDelete && (
           <AlertDialog>
@@ -95,7 +108,7 @@ export function ExpenseListItem({ expense, deletingId, onDelete, canDelete }: Pr
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-7 w-7 text-zinc-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 opacity-0 group-hover:opacity-100 transition-opacity"
+                className="h-7 w-7 text-zinc-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 group-hover:opacity-100 transition-opacity"
                 disabled={isDeleting}
               >
                 {isDeleting ? (
