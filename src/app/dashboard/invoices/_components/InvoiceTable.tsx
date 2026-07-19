@@ -1,11 +1,12 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { Pencil, Trash2, Loader2, Building2, MoreVertical, Download, Eye } from 'lucide-react'
+import { Pencil, Trash2, Loader2, Building2, MoreVertical, Download, Eye, Tag, Check, X } from 'lucide-react'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { createRoot } from 'react-dom/client'
 import { getInvoiceById } from '@/services/invoice.service'
 import InvoiceDocument from './InvoiceDocument'
+import type { Label } from '@/types/invoices.types'
 
 // ── WhatsApp SVG Icon ─────────────────────────────────────────────────────────
 function WhatsAppIcon({ size = 14 }: { size?: number }) {
@@ -35,6 +36,7 @@ export interface InvoiceRow {
   paymentMode?: string
   dealerId?: string | null
   dealer?: { id: string; name: string } | null
+  label?: Label | null                      // 👈 naya
   stockOuts: StockOutSummary[]
 }
 
@@ -44,6 +46,11 @@ interface Props {
   deletingId?: string | null
   currentPage: number
   limit: number
+  labels: Label[]                                          // 👈 naya
+  selectedIds: Set<string>                                  // 👈 naya
+  onToggleSelect: (id: string) => void                      // 👈 naya
+  onToggleSelectAll: () => void                             // 👈 naya
+  onAssignLabel: (invoiceId: string, labelId: string | null) => void  // 👈 naya
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -53,7 +60,6 @@ const fmtDate = (d: string) =>
 const fmtAmount = (n: number) =>
   '₹' + new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2 }).format(n)
 
-// ── itemsSummary fix ──
 function itemsSummary(stockOuts: StockOutSummary[]): string {
   if (!stockOuts?.length) return '—'
   const total = stockOuts.reduce((s, so) => s + so.quantity, 0)
@@ -63,12 +69,11 @@ function itemsSummary(stockOuts: StockOutSummary[]): string {
   return `${firstName} +${stockOuts.length - 1} more (${total} qty)`
 }
 
-// ── modelNamesSummary fix ──
 function modelNamesSummary(stockOuts: StockOutSummary[]): string {
   if (!stockOuts?.length) return '—'
   return stockOuts.map(so => so.product?.name ?? so.productName ?? 'Unknown').join(', ')
 }
-// ── WhatsApp ──────────────────────────────────────────────────────────────────
+
 function openWhatsApp(inv: InvoiceRow) {
   if (!inv.customerPhone) return
   const raw = inv.customerPhone.replace(/\D/g, '')
@@ -97,11 +102,9 @@ Providing Better Hearing, Better Living 💙`
   window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank')
 }
 
-// ── PDF Download ──────────────────────────────────────────────────────────────
 async function downloadInvoicePDF(invoiceId: string, invoiceNumber: string) {
-  if (typeof window === 'undefined') return 
-  
-  
+  if (typeof window === 'undefined') return
+
   const invoice = await getInvoiceById(invoiceId)
 
   const container = document.createElement('div')
@@ -124,7 +127,6 @@ async function downloadInvoicePDF(invoiceId: string, invoiceNumber: string) {
     return
   }
 
-  // footer negative margin fix for PDF capture
   const footer = el.querySelector('#invoice-footer') as HTMLElement | null
   if (footer) {
     footer.style.marginLeft = '0'
@@ -161,17 +163,22 @@ interface DropdownProps {
   isDeleting: boolean
   onView: () => void
   onEdit: () => void
+  labels: Label[]                                     // 👈 naya
+  onAssignLabel: (labelId: string | null) => void      // 👈 naya
 }
 
-function ActionDropdown({ inv, onDelete, isDeleting, onView, onEdit }: DropdownProps) {
-  const [open,        setOpen]        = useState(false)
-  const [downloading, setDownloading] = useState(false)
+function ActionDropdown({ inv, onDelete, isDeleting, onView, onEdit, labels, onAssignLabel }: DropdownProps) {
+  const [open,          setOpen]          = useState(false)
+  const [downloading,   setDownloading]   = useState(false)
+  const [labelSubmenu,  setLabelSubmenu]  = useState(false)   // 👈 naya
   const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!open) return
     const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
+      if (ref.current && !ref.current.contains(e.target as Node)) {
+        setOpen(false); setLabelSubmenu(false)
+      }
     }
     document.addEventListener('mousedown', handler)
     return () => document.removeEventListener('mousedown', handler)
@@ -209,80 +216,132 @@ function ActionDropdown({ inv, onDelete, isDeleting, onView, onEdit }: DropdownP
 
       {open && (
         <div
-          className="absolute right-0 top-full mt-1 z-50 w-44
+          className="absolute right-0 top-full mt-1 z-50 w-48
             bg-white dark:bg-gray-900
             border border-gray-200 dark:border-gray-700
             rounded-xl shadow-lg overflow-hidden"
           onClick={e => e.stopPropagation()}
         >
-          <button
-            onClick={() => { setOpen(false); onView() }}
-            className="flex items-center gap-2.5 w-full px-3.5 py-2.5 text-sm
-              text-gray-700 dark:text-gray-300
-              hover:bg-indigo-50 dark:hover:bg-indigo-900/20
-              hover:text-indigo-600 dark:hover:text-indigo-400
-              transition-colors"
-          >
-            <Eye size={13} className="shrink-0" />
-            View Invoice
-          </button>
+          {labelSubmenu ? (
+            // ── Label submenu ────────────────────────────────────────────
+            <div>
+              <div className="flex items-center justify-between px-3.5 py-2 border-b border-gray-100 dark:border-gray-800">
+                <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">Assign Label</span>
+                <button onClick={() => setLabelSubmenu(false)} className="text-gray-400 hover:text-gray-600">
+                  <X size={13} />
+                </button>
+              </div>
+              <div className="max-h-48 overflow-y-auto">
+                <button
+                  onClick={() => { onAssignLabel(null); setLabelSubmenu(false); setOpen(false) }}
+                  className="flex items-center justify-between w-full px-3.5 py-2.5 text-sm text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+                >
+                  No Label
+                  {!inv.label && <Check size={13} className="text-indigo-500" />}
+                </button>
+                {labels.map(label => (
+                  <button
+                    key={label.id}
+                    onClick={() => { onAssignLabel(label.id); setLabelSubmenu(false); setOpen(false) }}
+                    className="flex items-center justify-between w-full px-3.5 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+                  >
+                    <span className="flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: label.color }} />
+                      {label.name}
+                    </span>
+                    {inv.label?.id === label.id && <Check size={13} className="text-indigo-500" />}
+                  </button>
+                ))}
+                {labels.length === 0 && (
+                  <p className="px-3.5 py-2.5 text-xs text-gray-400">No labels created yet</p>
+                )}
+              </div>
+            </div>
+          ) : (
+            // ── Main menu ────────────────────────────────────────────────
+            <>
+              <button
+                onClick={() => { setOpen(false); onView() }}
+                className="flex items-center gap-2.5 w-full px-3.5 py-2.5 text-sm
+                  text-gray-700 dark:text-gray-300
+                  hover:bg-indigo-50 dark:hover:bg-indigo-900/20
+                  hover:text-indigo-600 dark:hover:text-indigo-400
+                  transition-colors"
+              >
+                <Eye size={13} className="shrink-0" />
+                View Invoice
+              </button>
 
-          {inv.customerPhone && (
-            <button
-              onClick={() => { setOpen(false); openWhatsApp(inv) }}
-              className="flex items-center gap-2.5 w-full px-3.5 py-2.5 text-sm
-                text-gray-700 dark:text-gray-300
-                hover:bg-green-50 dark:hover:bg-green-900/20
-                hover:text-green-600 dark:hover:text-green-400
-                transition-colors"
-            >
-              <WhatsAppIcon size={13} />
-              Send WhatsApp
-            </button>
+              {inv.customerPhone && (
+                <button
+                  onClick={() => { setOpen(false); openWhatsApp(inv) }}
+                  className="flex items-center gap-2.5 w-full px-3.5 py-2.5 text-sm
+                    text-gray-700 dark:text-gray-300
+                    hover:bg-green-50 dark:hover:bg-green-900/20
+                    hover:text-green-600 dark:hover:text-green-400
+                    transition-colors"
+                >
+                  <WhatsAppIcon size={13} />
+                  Send WhatsApp
+                </button>
+              )}
+
+              <button
+                onClick={handleDownload}
+                disabled={downloading}
+                className="flex items-center gap-2.5 w-full px-3.5 py-2.5 text-sm
+                  text-gray-700 dark:text-gray-300
+                  hover:bg-blue-50 dark:hover:bg-blue-900/20
+                  hover:text-blue-600 dark:hover:text-blue-400
+                  transition-colors disabled:opacity-50"
+              >
+                <Download size={13} className="shrink-0" />
+                {downloading ? 'Downloading...' : 'Download PDF'}
+              </button>
+
+              <button
+                onClick={() => setLabelSubmenu(true)}
+                className="flex items-center gap-2.5 w-full px-3.5 py-2.5 text-sm
+                  text-gray-700 dark:text-gray-300
+                  hover:bg-fuchsia-50 dark:hover:bg-fuchsia-900/20
+                  hover:text-fuchsia-600 dark:hover:text-fuchsia-400
+                  transition-colors"
+              >
+                <Tag size={13} className="shrink-0" />
+                Assign Label
+              </button>
+
+              <button
+                onClick={() => { setOpen(false); onEdit() }}
+                className="flex items-center gap-2.5 w-full px-3.5 py-2.5 text-sm
+                  text-gray-700 dark:text-gray-300
+                  hover:bg-amber-50 dark:hover:bg-amber-900/20
+                  hover:text-amber-600 dark:hover:text-amber-400
+                  transition-colors"
+              >
+                <Pencil size={13} className="shrink-0" />
+                Edit Invoice
+              </button>
+
+              <div className="border-t border-gray-100 dark:border-gray-800 my-0.5" />
+
+              <button
+                onClick={() => { setOpen(false); onDelete(inv.id) }}
+                disabled={isDeleting}
+                className="flex items-center gap-2.5 w-full px-3.5 py-2.5 text-sm
+                  text-red-500 dark:text-red-400
+                  hover:bg-red-50 dark:hover:bg-red-900/20
+                  hover:text-red-600 dark:hover:text-red-500
+                  transition-colors disabled:opacity-40"
+              >
+                {isDeleting
+                  ? <Loader2 size={13} className="animate-spin shrink-0" />
+                  : <Trash2 size={13} className="shrink-0" />
+                }
+                {isDeleting ? 'Deleting...' : 'Delete'}
+              </button>
+            </>
           )}
-
-          <button
-            onClick={handleDownload}
-            disabled={downloading}
-            className="flex items-center gap-2.5 w-full px-3.5 py-2.5 text-sm
-              text-gray-700 dark:text-gray-300
-              hover:bg-blue-50 dark:hover:bg-blue-900/20
-              hover:text-blue-600 dark:hover:text-blue-400
-              transition-colors disabled:opacity-50"
-          >
-            <Download size={13} className="shrink-0" />
-            {downloading ? 'Downloading...' : 'Download PDF'}
-          </button>
-
-          <button
-            onClick={() => { setOpen(false); onEdit() }}
-            className="flex items-center gap-2.5 w-full px-3.5 py-2.5 text-sm
-              text-gray-700 dark:text-gray-300
-              hover:bg-amber-50 dark:hover:bg-amber-900/20
-              hover:text-amber-600 dark:hover:text-amber-400
-              transition-colors"
-          >
-            <Pencil size={13} className="shrink-0" />
-            Edit Invoice
-          </button>
-
-          <div className="border-t border-gray-100 dark:border-gray-800 my-0.5" />
-
-          <button
-            onClick={() => { setOpen(false); onDelete(inv.id) }}
-            disabled={isDeleting}
-            className="flex items-center gap-2.5 w-full px-3.5 py-2.5 text-sm
-              text-red-500 dark:text-red-400
-              hover:bg-red-50 dark:hover:bg-red-900/20
-              hover:text-red-600 dark:hover:text-red-500
-              transition-colors disabled:opacity-40"
-          >
-            {isDeleting
-              ? <Loader2 size={13} className="animate-spin shrink-0" />
-              : <Trash2 size={13} className="shrink-0" />
-            }
-            {isDeleting ? 'Deleting...' : 'Delete'}
-          </button>
         </div>
       )}
     </div>
@@ -292,11 +351,14 @@ function ActionDropdown({ inv, onDelete, isDeleting, onView, onEdit }: DropdownP
 // ── Main Table ────────────────────────────────────────────────────────────────
 export default function InvoiceTable({
   invoices, onDelete, deletingId, currentPage, limit,
+  labels, selectedIds, onToggleSelect, onToggleSelectAll, onAssignLabel,
 }: Props) {
   const router = useRouter()
 
   const goToDetail = (id: string) => router.push(`/dashboard/invoices/${id}`)
   const goToEdit   = (id: string) => router.push(`/dashboard/invoices/${id}/edit`)
+
+  const allSelected = invoices.length > 0 && invoices.every(inv => selectedIds.has(inv.id))
 
   if (!invoices.length) {
     return (
@@ -312,6 +374,14 @@ export default function InvoiceTable({
       <table className="w-full text-sm border-collapse">
         <thead>
           <tr className="border-b border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900">
+            <th className="px-4 py-3 w-10">
+              <input
+                type="checkbox"
+                checked={allSelected}
+                onChange={onToggleSelectAll}
+                className="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+              />
+            </th>
             <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-widest text-gray-500 dark:text-gray-400 w-10">#</th>
             <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-widest text-gray-500 dark:text-gray-400 w-[110px]">Date</th>
             <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-widest text-gray-500 dark:text-gray-400 w-[140px]">Invoice #</th>
@@ -327,15 +397,26 @@ export default function InvoiceTable({
             const isDeleting  = deletingId === inv.id
             const isDealerInv = !!inv.dealerId
             const srNo        = (currentPage - 1) * limit + idx + 1
+            const isSelected  = selectedIds.has(inv.id)
 
             return (
               <tr
                 key={inv.id}
                 onClick={() => goToDetail(inv.id)}
-                className="group bg-white dark:bg-gray-950
-                  hover:bg-indigo-50/50 dark:hover:bg-indigo-900/10
-                  cursor-pointer transition-colors"
+                className={`group cursor-pointer transition-colors ${
+                  isSelected
+                    ? 'bg-indigo-50/70 dark:bg-indigo-900/20'
+                    : 'bg-white dark:bg-gray-950 hover:bg-indigo-50/50 dark:hover:bg-indigo-900/10'
+                }`}
               >
+                <td className="px-4 py-3.5" onClick={e => e.stopPropagation()}>
+                  <input
+                    type="checkbox"
+                    checked={isSelected}
+                    onChange={() => onToggleSelect(inv.id)}
+                    className="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                  />
+                </td>
                 <td className="px-4 py-3.5 text-gray-400 dark:text-gray-600 text-xs">{srNo}</td>
                 <td className="px-4 py-3.5 whitespace-nowrap text-gray-600 dark:text-gray-400 text-xs">
                   {fmtDate(inv.date)}
@@ -351,6 +432,15 @@ export default function InvoiceTable({
                         <Building2 size={9} /> Dealer
                       </span>
                     )}
+                    {inv.label && (
+                      <span
+                        className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full whitespace-nowrap"
+                        style={{ backgroundColor: `${inv.label.color}20`, color: inv.label.color }}
+                      >
+                        <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: inv.label.color }} />
+                        {inv.label.name}
+                      </span>
+                    )}
                   </div>
                 </td>
                 <td className="px-4 py-3.5">
@@ -364,7 +454,7 @@ export default function InvoiceTable({
                 <td className="px-4 py-3.5">
                   <span
                     className="text-gray-500 dark:text-gray-400 text-xs truncate block max-w-[185px]"
-                   title={inv.stockOuts?.map(s => `${s.product?.name ?? s.productName ?? 'Unknown'} ×${s.quantity}`).join(', ')}
+                    title={inv.stockOuts?.map(s => `${s.product?.name ?? s.productName ?? 'Unknown'} ×${s.quantity}`).join(', ')}
                   >
                     {itemsSummary(inv.stockOuts)}
                   </span>
@@ -385,16 +475,15 @@ export default function InvoiceTable({
                     </div>
                   )}
                 </td>
-                <td
-                  className="px-2 py-3.5"
-                  onClick={e => e.stopPropagation()}
-                >
+                <td className="px-2 py-3.5" onClick={e => e.stopPropagation()}>
                   <ActionDropdown
                     inv={inv}
                     onDelete={onDelete}
                     isDeleting={isDeleting}
                     onView={() => goToDetail(inv.id)}
                     onEdit={() => goToEdit(inv.id)}
+                    labels={labels}
+                    onAssignLabel={(labelId) => onAssignLabel(inv.id, labelId)}
                   />
                 </td>
               </tr>

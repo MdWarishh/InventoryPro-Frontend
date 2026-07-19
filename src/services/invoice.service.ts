@@ -14,6 +14,7 @@ export const getAllInvoices = async (params?: {
   search?: string
   startDate?: string
   endDate?: string
+  labelId?: string 
 }): Promise<PaginatedInvoices> => {
   const { data } = await api.get('/invoices', { params })
   return { invoices: data.data, pagination: data.pagination }
@@ -45,6 +46,14 @@ export const getNextInvoiceNumber = async (branchId: string): Promise<string> =>
 // PUT /api/invoices/:id
 export const updateInvoice = async (id: string, payload: CreateInvoicePayload): Promise<Invoice> => {
   const { data } = await api.put(`/invoices/${id}`, payload)
+  return data.data
+}
+
+export const bulkAssignLabel = async (
+  invoiceIds: string[],
+  labelId: string | null
+): Promise<{ message: string; count: number }> => {
+  const { data } = await api.patch('/invoices/bulk-label', { invoiceIds, labelId })
   return data.data
 }
 

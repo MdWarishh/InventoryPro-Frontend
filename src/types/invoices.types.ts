@@ -42,6 +42,14 @@ export interface BranchSettings {
   authorizedSignature?: string
 }
 
+export interface Label {
+  id: string
+  name: string
+  color: string
+  branchId?: string | null
+  isActive?: boolean
+}
+
 export interface Invoice {
   id: string
   invoiceNumber: string
@@ -62,6 +70,7 @@ export interface Invoice {
   paymentMode?: string
   stockOuts: StockOut[]
   dealerId?: string
+  label?: Label | null   
   dealerSerials?: {
     id: string
     serialNumber: string
@@ -117,7 +126,8 @@ export interface CreateInvoicePayload {
   notes?: string
   terms?: string
   paymentMode?: string
-  dealerId?: string           // dealer invoice flow ke liye
+  dealerId?: string           
+  labelId?: string  
   isDealerInvoice?: boolean
    invoiceNumber?: string
   items: CreateInvoiceItem[]

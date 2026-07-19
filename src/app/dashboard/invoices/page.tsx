@@ -2,14 +2,16 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { getAllInvoices, deleteInvoice } from '@/services/invoice.service'
-import type { Invoice } from '@/types/invoices.types'
+import { getAllInvoices, deleteInvoice, bulkAssignLabel } from '@/services/invoice.service'
+import { getAllLabels } from '@/services/labels.service'
+import type { Invoice, Label } from '@/types/invoices.types'
 import InvoiceTable from './_components/InvoiceTable'
 import { useBranchFilter } from '@/hooks/useBranchFilter'
 import { useBranchStore } from '@/store/branch.store'
 import {
-  Plus, Search, FileText, ChevronLeft, ChevronRight, RefreshCw,
+  Plus, Search, FileText, ChevronLeft, ChevronRight, RefreshCw, X as XIcon,
 } from 'lucide-react'
+import LabelFilterDropdown from './_components/LabelFilterDropdown'
 
 function DeleteConfirmDialog({ open, onConfirm, onCancel, loading }: {
   open: boolean; onConfirm: () => void; onCancel: () => void; loading: boolean
@@ -53,29 +55,42 @@ export default function InvoicesPage() {
   const [startDate,   setStartDate]   = useState('')
   const [endDate,     setEndDate]     = useState('')
   const [page,        setPage]        = useState(1)
+  const [labelId,     setLabelId]     = useState('')
   const [pagination,  setPagination]  = useState({ total: 0, pages: 1, page: 1, limit: 20 })
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null)
   const [deletingId,     setDeletingId]     = useState<string | null>(null)
 
+  // ── Bulk label selection ──────────────────────────────────────────────
+  const [labels, setLabels]           = useState<Label[]>([])
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [bulkLabelId, setBulkLabelId] = useState('')
+  const [bulkApplying, setBulkApplying] = useState(false)
+
   // ← Branch filter
   const { branchId: globalBranchId } = useBranchFilter()
   const branches = useBranchStore((s) => s.branches)
+
+  useEffect(() => {
+    getAllLabels(globalBranchId || undefined).then(setLabels).catch(console.error)
+  }, [globalBranchId])
 
   const fetchInvoices = useCallback(async () => {
     setLoading(true)
     try {
       const res = await getAllInvoices({
         page, limit: 20, search, startDate, endDate,
-        branchId: globalBranchId || undefined,  // ← add
+        branchId: globalBranchId || undefined,
+        labelId: labelId || undefined,
       })
       setInvoices(res.invoices)
       setPagination(res.pagination)
+      setSelectedIds(new Set())
     } catch (err) {
       console.error(err)
     } finally {
       setLoading(false)
     }
-  }, [page, search, startDate, endDate, globalBranchId])  // ← add
+  }, [page, search, startDate, endDate, globalBranchId, labelId])
 
   useEffect(() => { fetchInvoices() }, [fetchInvoices])
 
@@ -86,12 +101,13 @@ export default function InvoicesPage() {
     setSearchInput('')
     setStartDate('')
     setEndDate('')
+    setLabelId('')
   }, [globalBranchId])
 
   const handleSearch = () => { setSearch(searchInput); setPage(1) }
   const handleReset  = () => {
     setSearch(''); setSearchInput('')
-    setStartDate(''); setEndDate(''); setPage(1)
+    setStartDate(''); setEndDate(''); setLabelId(''); setPage(1)
   }
 
   const handleDeleteClick   = (id: string) => setDeleteTargetId(id)
@@ -107,6 +123,52 @@ export default function InvoicesPage() {
       alert(e?.response?.data?.message ?? 'Failed to delete invoice.')
     } finally {
       setDeletingId(null)
+    }
+  }
+
+  // ── Selection handlers ────────────────────────────────────────────────
+  const toggleSelect = (id: string) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev)
+      next.has(id) ? next.delete(id) : next.add(id)
+      return next
+    })
+  }
+
+  const toggleSelectAll = () => {
+    setSelectedIds(prev =>
+      prev.size === invoices.length ? new Set() : new Set(invoices.map(i => i.id))
+    )
+  }
+
+  // single-row quick assign (3-dot menu se)
+  const handleAssignLabel = async (invoiceId: string, newLabelId: string | null) => {
+    const prevInvoices = invoices
+    const label = labels.find(l => l.id === newLabelId) || null
+    setInvoices(prev => prev.map(inv => inv.id === invoiceId ? { ...inv, label } : inv))
+    try {
+      await bulkAssignLabel([invoiceId], newLabelId)
+    } catch (e: any) {
+      setInvoices(prevInvoices)
+      alert(e?.response?.data?.message ?? 'Failed to assign label.')
+    }
+  }
+
+  // bulk assign/remove
+  const handleBulkApply = async (newLabelId: string | null) => {
+    const ids = Array.from(selectedIds)
+    if (!ids.length) return
+    setBulkApplying(true)
+    try {
+      await bulkAssignLabel(ids, newLabelId)
+      const label = labels.find(l => l.id === newLabelId) || null
+      setInvoices(prev => prev.map(inv => ids.includes(inv.id) ? { ...inv, label } : inv))
+      setSelectedIds(new Set())
+      setBulkLabelId('')
+    } catch (e: any) {
+      alert(e?.response?.data?.message ?? 'Failed to update labels.')
+    } finally {
+      setBulkApplying(false)
     }
   }
 
@@ -156,6 +218,11 @@ export default function InvoicesPage() {
               </button>
             </div>
             <div className="flex gap-2 items-center flex-wrap">
+              <LabelFilterDropdown
+                value={labelId}
+                onChange={(id) => { setLabelId(id); setPage(1) }}
+                branchId={globalBranchId || undefined}
+              />
               <input type="date" value={startDate}
                 onChange={e => { setStartDate(e.target.value); setPage(1) }}
                 className="px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -165,7 +232,7 @@ export default function InvoicesPage() {
                 onChange={e => { setEndDate(e.target.value); setPage(1) }}
                 className="px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
-              {(search || startDate || endDate) && (
+              {(search || startDate || endDate || labelId) && (
                 <button onClick={handleReset} title="Clear filters"
                   className="p-2 text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 transition-colors">
                   <RefreshCw size={15} />
@@ -174,6 +241,42 @@ export default function InvoicesPage() {
             </div>
           </div>
         </div>
+
+        {/* Bulk action bar */}
+        {selectedIds.size > 0 && (
+          <div className="flex items-center gap-3 bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-800 rounded-xl px-4 py-2.5 mb-4">
+            <span className="text-sm font-medium text-indigo-700 dark:text-indigo-300">
+              {selectedIds.size} selected
+            </span>
+            <div className="h-4 w-px bg-indigo-200 dark:bg-indigo-800" />
+            <LabelFilterDropdown
+              value={bulkLabelId}
+              onChange={setBulkLabelId}
+              branchId={globalBranchId || undefined}
+              allowCreate={false}
+            />
+            <button
+              onClick={() => handleBulkApply(bulkLabelId || null)}
+              disabled={bulkApplying || !bulkLabelId}
+              className="px-3 py-1.5 text-xs font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition-colors disabled:opacity-50"
+            >
+              {bulkApplying ? 'Applying...' : 'Apply Label'}
+            </button>
+            <button
+              onClick={() => handleBulkApply(null)}
+              disabled={bulkApplying}
+              className="px-3 py-1.5 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors disabled:opacity-50"
+            >
+              Remove Label
+            </button>
+            <button
+              onClick={() => setSelectedIds(new Set())}
+              className="ml-auto p-1 text-indigo-400 hover:text-indigo-600 transition-colors"
+            >
+              <XIcon size={14} />
+            </button>
+          </div>
+        )}
 
         {/* Table */}
         <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 overflow-hidden">
@@ -185,7 +288,7 @@ export default function InvoicesPage() {
             <div className="flex flex-col items-center justify-center py-28 text-gray-400">
               <FileText size={40} className="mb-3 opacity-30" />
               <p className="text-sm font-medium">No invoices found</p>
-              {(search || startDate || endDate) && (
+              {(search || startDate || endDate || labelId) && (
                 <button onClick={handleReset} className="mt-2 text-xs text-indigo-500 hover:underline">
                   Clear filters
                 </button>
@@ -198,6 +301,11 @@ export default function InvoicesPage() {
               deletingId={deletingId}
               currentPage={page}
               limit={20}
+              labels={labels}
+              selectedIds={selectedIds}
+              onToggleSelect={toggleSelect}
+              onToggleSelectAll={toggleSelectAll}
+              onAssignLabel={handleAssignLabel}
             />
           )}
 
