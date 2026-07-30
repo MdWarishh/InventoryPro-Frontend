@@ -15,6 +15,8 @@ export interface ItemRowData {
   productName: string
   hasSerialNumbers: boolean
   stock: number
+   description?: string
+  mrp?: number
 }
 
 interface Props {
@@ -73,6 +75,8 @@ export default function InvoiceItemRow({ index, item, branchId, onChange, onRemo
       hasSerialNumbers: product.hasSerialNumbers ?? false,
       stock,
       sellingPrice: product.sellingPrice ?? 0,
+      mrp: product.mrp ?? undefined,      // 👈 naya
+    description: '',   
       serialNumberIds: [],
       quantity: 1,
     })
@@ -160,6 +164,36 @@ export default function InvoiceItemRow({ index, item, branchId, onChange, onRemo
               {showSerials ? 'Hide' : 'Select'} Serials ({item.serialNumberIds.length}/{availableSerials.length} selected)
             </button>
           )}
+        </div>
+      )}
+
+      {/* Description + MRP row — naya */}
+      {item.productId && (
+        <div className="grid grid-cols-[1fr_140px] gap-3 items-start px-4 py-2.5 bg-white border-t border-gray-100">
+          <div>
+            <label className="text-[11px] text-gray-400 font-medium mb-1 block">
+              Description (invoice pe product ke neeche dikhega)
+            </label>
+            <input
+              type="text"
+              value={item.description ?? ''}
+              onChange={e => onChange({ description: e.target.value })}
+              placeholder="e.g. Color: Black, Model: XYZ-100"
+              className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition-all"
+            />
+          </div>
+          <div>
+            <label className="text-[11px] text-gray-400 font-medium mb-1 block">MRP</label>
+            <div className="relative">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">{currencySymbol}</span>
+              <input
+                type="number" min={0} step="0.01"
+                value={item.mrp ?? ''}
+                onChange={e => onChange({ mrp: e.target.value === '' ? undefined : Number(e.target.value) })}
+                className="w-full text-sm border border-gray-200 rounded-lg pl-7 pr-3 py-2 text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition-all"
+              />
+            </div>
+          </div>
         </div>
       )}
 

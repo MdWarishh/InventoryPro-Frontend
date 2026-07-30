@@ -27,8 +27,8 @@ const inr = (n: number) =>
 const fmtDate = (d: string) =>
   new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric' })
 
-const BD = '1px solid #bbb'
-const ID = '1px solid #ccc'
+const BD = '1px solid #000'
+const ID = '1px solid #000'
 
 function splitFooterLines(text: string | undefined): string[] {
   if (!text) return []
@@ -147,14 +147,15 @@ export default function InvoiceDocument({ invoice }: Props) {
           {invoice.customerPhone   && <div style={{ color: '#333' }}>Ph: {invoice.customerPhone}</div>}
         </div>
 
-        {/* ══ 4. ITEMS TABLE ══ */}
+      {/* ══ 4. ITEMS TABLE ══ */}
         <div style={{ flex: 1 }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
             <thead>
               <tr style={{ background: '#f5f5f5', borderBottom: ID }}>
                 <th style={{ padding: '6px 10px', textAlign: 'left',   fontWeight: 700, width: '6%',  borderRight: ID }}>SNO.</th>
                 <th style={{ padding: '6px 10px', textAlign: 'left',   fontWeight: 700,               borderRight: ID }}>Item Name &amp; Description</th>
-                <th style={{ padding: '6px 10px', textAlign: 'center', fontWeight: 700, width: '10%', borderRight: ID }}>Qty</th>
+                <th style={{ padding: '6px 10px', textAlign: 'center', fontWeight: 700, width: '12%', borderRight: ID }}>MRP</th>
+                <th style={{ padding: '6px 10px', textAlign: 'center', fontWeight: 700, width: '9%',  borderRight: ID }}>Qty</th>
                 <th style={{ padding: '6px 10px', textAlign: 'right',  fontWeight: 700, width: '14%', borderRight: ID }}>Rate</th>
                 <th style={{ padding: '6px 10px', textAlign: 'right',  fontWeight: 700, width: '14%' }}>Amount</th>
               </tr>
@@ -164,14 +165,23 @@ export default function InvoiceDocument({ invoice }: Props) {
                 const amount  = so.sellingPrice * so.quantity
                 const serials = so.serialNumbers?.map(sn => sn.serialNumber).join(' / ')
                 return (
-                  <tr key={so.id} style={{ borderBottom: '1px solid #eee' }}>
+                  <tr key={so.id} style={{ borderBottom: '1px solid #000' }}>
                     <td style={{ padding: '7px 10px', verticalAlign: 'top',
                       color: '#555', borderRight: ID }}>{idx + 1}</td>
                     <td style={{ padding: '7px 10px', verticalAlign: 'top', borderRight: ID }}>
-                   <div style={{ fontWeight: 500 }}>{so.product?.name ?? so.productName ?? ''}</div>
-                      {serials && (
-                        <div style={{ color: '#666', fontSize: '10px', marginTop: '2px' }}>{serials}</div>
+                      <div style={{ fontWeight: 500 }}>
+                        {so.product?.name ?? so.productName ?? ''}
+                        {serials && (
+                          <span style={{ fontWeight: 400, color: '#666', fontSize: '10px' }}> ({serials})</span>
+                        )}
+                      </div>
+                      {so.description && (
+                        <div style={{ color: '#666', fontSize: '10px', marginTop: '2px' }}>{so.description}</div>
                       )}
+                    </td>
+                    <td style={{ padding: '7px 10px', textAlign: 'center',
+                      verticalAlign: 'top', borderRight: ID, color: '#555' }}>
+                      {so.mrp != null && so.mrp > 0 ? inr(so.mrp) : '—'}
                     </td>
                     <td style={{ padding: '7px 10px', textAlign: 'center',
                       verticalAlign: 'top', borderRight: ID }}>
@@ -187,8 +197,9 @@ export default function InvoiceDocument({ invoice }: Props) {
               })}
               {invoice.stockOuts.length < 3 &&
                 Array.from({ length: 3 - invoice.stockOuts.length }).map((_, i) => (
-                  <tr key={`pad-${i}`} style={{ borderBottom: '1px solid #eee' }}>
+                  <tr key={`pad-${i}`} style={{ borderBottom: '1px solid #000' }}>
                     <td style={{ padding: '12px 10px', borderRight: ID }}>&nbsp;</td>
+                    <td style={{ borderRight: ID }} />
                     <td style={{ borderRight: ID }} />
                     <td style={{ borderRight: ID }} />
                     <td style={{ borderRight: ID }} />
@@ -211,33 +222,33 @@ export default function InvoiceDocument({ invoice }: Props) {
           </div>
           <div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr auto',
-              borderBottom: '1px solid #e8e8e8' }}>
+              borderBottom: '1px solid #000' }}>
               <div style={{ padding: '4px 10px', color: '#555' }}>Sub Total</div>
               <div style={{ padding: '4px 12px', textAlign: 'right', color: '#333' }}>{inr(subtotal)}</div>
             </div>
             {gstAmount > 0 && (
               <div style={{ display: 'grid', gridTemplateColumns: '1fr auto',
-                borderBottom: '1px solid #e8e8e8' }}>
+                borderBottom: '1px solid #000' }}>
                 <div style={{ padding: '4px 10px', color: '#555' }}>GST</div>
                 <div style={{ padding: '4px 12px', textAlign: 'right', color: '#333' }}>{inr(gstAmount)}</div>
               </div>
             )}
             {discount > 0 && (
               <div style={{ display: 'grid', gridTemplateColumns: '1fr auto',
-                borderBottom: '1px solid #e8e8e8' }}>
+                borderBottom: '1px solid #000' }}>
                 <div style={{ padding: '4px 10px', color: '#555' }}>Discount</div>
                 <div style={{ padding: '4px 12px', textAlign: 'right',
                   color: '#dc2626' }}>(-) {inr(discount)}</div>
               </div>
             )}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr auto',
-              borderBottom: '1px solid #e8e8e8', fontWeight: 700 }}>
+              borderBottom: '1px solid #000', fontWeight: 700 }}>
               <div style={{ padding: '4px 10px', color: '#111' }}>Total</div>
               <div style={{ padding: '4px 12px', textAlign: 'right',
                 color: '#111' }}>{inr(totalAmount)}</div>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr auto',
-              borderBottom: '1px solid #e8e8e8' }}>
+              borderBottom: '1px solid #000' }}>
               <div style={{ padding: '4px 10px', color: '#555' }}>Paid Via</div>
               <div style={{ padding: '4px 12px', textAlign: 'right',
                 color: '#111', fontWeight: 600 }}>{invoice.paymentMode ?? 'Cash'}</div>
@@ -301,6 +312,7 @@ export default function InvoiceDocument({ invoice }: Props) {
       </div>{/* end invoice-box */}
 
       {/* ══ 8. FOOTER ══ */}
+     {/* ══ 8. FOOTER ══ */}
       <div
         id="invoice-footer"
         style={{
@@ -315,6 +327,7 @@ export default function InvoiceDocument({ invoice }: Props) {
           fontWeight: 700,
           marginLeft: '-10mm',
           marginRight: '-10mm',
+          marginBottom: '10mm',
         }}
       >
         <div style={{ borderLeft: '3px solid rgba(255,255,255,0.7)',

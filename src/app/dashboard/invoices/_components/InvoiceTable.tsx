@@ -7,7 +7,8 @@ import { createRoot } from 'react-dom/client'
 import { getInvoiceById } from '@/services/invoice.service'
 import InvoiceDocument from './InvoiceDocument'
 import type { Label } from '@/types/invoices.types'
-
+import html2canvas from 'html2canvas'
+  import jsPDF from 'jspdf'
 // ── WhatsApp SVG Icon ─────────────────────────────────────────────────────────
 function WhatsAppIcon({ size = 14 }: { size?: number }) {
   return (
@@ -107,9 +108,9 @@ async function downloadInvoicePDF(invoiceId: string, invoiceNumber: string) {
 
   const invoice = await getInvoiceById(invoiceId)
 
-  const container = document.createElement('div')
+ const container = document.createElement('div')
   container.style.cssText =
-    'position:fixed;left:-9999px;top:0;width:794px;background:white;z-index:-9999;visibility:hidden;'
+    'position:fixed;left:-9999px;top:0;width:794px;background:white;z-index:-9999;'
   document.body.appendChild(container)
 
   const root = createRoot(container)
@@ -127,30 +128,44 @@ async function downloadInvoicePDF(invoiceId: string, invoiceNumber: string) {
     return
   }
 
-  const footer = el.querySelector('#invoice-footer') as HTMLElement | null
-  if (footer) {
-    footer.style.marginLeft = '0'
-    footer.style.marginRight = '0'
+  // ── Exact single A4 page dimensions (210mm × 297mm @ 96dpi) ──────────────
+  
+  const PAGE_WIDTH_PX  = 794   // 210mm
+  const PAGE_HEIGHT_PX = 1123  // 297mm
+
+  el.style.width     = `${PAGE_WIDTH_PX}px`
+  el.style.height    = `${PAGE_HEIGHT_PX}px`
+  el.style.minHeight = `${PAGE_HEIGHT_PX}px`
+  el.style.maxHeight = `${PAGE_HEIGHT_PX}px`
+  el.style.overflow  = 'hidden'
+
+  const invoiceBox = el.querySelector('#invoice-box') as HTMLElement | null
+  if (invoiceBox) {
+    invoiceBox.style.overflow = 'hidden'
   }
 
-  const html2pdf = (await import('html2pdf.js')).default
-  await html2pdf()
-    .set({
-      margin: 0,
-      filename: `${invoiceNumber}.pdf`,
-      image: { type: 'jpeg', quality: 0.98 },
-      html2canvas: {
-        scale: 2,
-        useCORS: true,
-        logging: false,
-        backgroundColor: '#ffffff',
-        width: 794,
-      },
-      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-      pagebreak: { mode: ['avoid-all', 'css', 'legacy'] },
-    })
-    .from(el)
-    .save()
+  const footer = el.querySelector('#invoice-footer') as HTMLElement | null
+  if (footer) {
+    footer.style.marginLeft  = '0'
+    footer.style.marginRight = '0'
+    footer.style.flexShrink  = '0'
+  }
+
+ const canvas = await html2canvas(el, {
+    scale: 2,
+    useCORS: true,
+    logging: false,
+    backgroundColor: '#ffffff',
+    width: PAGE_WIDTH_PX,
+    height: PAGE_HEIGHT_PX,
+    windowWidth: PAGE_WIDTH_PX,
+    windowHeight: PAGE_HEIGHT_PX,
+  })
+
+  const imgData = canvas.toDataURL('image/jpeg', 0.98)
+  const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' })
+  pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST')
+  pdf.save(`${invoiceNumber}.pdf`)
 
   root.unmount()
   document.body.removeChild(container)

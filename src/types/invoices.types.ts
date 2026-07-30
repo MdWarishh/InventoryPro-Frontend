@@ -1,7 +1,9 @@
 export interface StockOut {
   id: string
   productId: string | null        // ✅ null allow karo
-  productName?: string | null     // ✅ add karo
+  productName?: string | null 
+  description?: string | null    // 👈 NEW
+  mrp?: number | null   
   quantity: number
   sellingPrice: number
   gstRate?: number   
@@ -106,12 +108,14 @@ export interface PaginatedInvoices {
 
 // ── Invoice Item — normal + dealer manual products dono support karta hai ──
 export interface CreateInvoiceItem {
-  productId: string | null    // null = manual/historical free-text product (dealer mode only)
-  productName?: string        // manual products ke liye required, backend use karta hai
+  productId: string | null   
+  productName?: string  
+   description?: string          
+  mrp?: number  
   quantity: number
   sellingPrice: number
-  gstRate?: number            // backend ko pass karo — 0 allowed
-  serialNumberIds?: string[]  // real UUIDs + hist_ prefix wale dono
+  gstRate?: number           
+  serialNumberIds?: string[]   
 }
 
 export interface CreateInvoicePayload {

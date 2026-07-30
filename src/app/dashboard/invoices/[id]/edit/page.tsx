@@ -23,6 +23,8 @@ interface LineItem {
   productId: string | null     // null = manual/historical free-text dealer product
   productName: string
   sku: string
+    description: string      
+  mrp: number      
   quantity: number
   sellingPrice: number
   gstRate: number
@@ -37,6 +39,7 @@ interface LineItem {
 
 const emptyItem = (): LineItem => ({
   productId: '', productName: '', sku: '',
+   description: '', mrp: 0,   
   quantity: 1, sellingPrice: 0, gstRate: 0,
   hasSerialNumbers: false,
   availableSerials: [], serialsLoading: false,
@@ -46,6 +49,7 @@ const emptyItem = (): LineItem => ({
 
 const emptyManualItem = (): LineItem => ({
   productId: null, productName: '', sku: '',
+    description: '', mrp: 0,      
   quantity: 1, sellingPrice: 0, gstRate: 0,
   hasSerialNumbers: false,
   availableSerials: [], serialsLoading: false,
@@ -182,21 +186,23 @@ setDealerSearch(inv.dealer?.name ?? '')
         productId: p.productId ?? undefined,
       }))
       const isManual = !p.productId
-      return {
-        productId: p.productId ?? null,
-        productName: p.productName,
-        sku: p.sku ?? '',
-        quantity: 0,
-        sellingPrice: p.sellingPrice ?? 0,
-        gstRate: p.gstRate ?? 0,
-        hasSerialNumbers: p.hasSerialNumbers || mappedSerials.length > 0,
-        selectedSerialIds: [],
-        availableSerials: mappedSerials,
-        serialsLoading: false,
-        showSerials: false,
-        isDealerSerial: true,
-        isManualProduct: isManual,
-      }
+     return {
+    productId: p.productId ?? null,
+    productName: p.productName,
+    sku: p.sku ?? '',
+    description: p.description ?? '',
+    mrp: p.mrp ?? 0,
+    quantity: 0,
+    sellingPrice: p.sellingPrice ?? 0,
+    gstRate: p.gstRate ?? 0,
+    hasSerialNumbers: p.hasSerialNumbers || mappedSerials.length > 0,
+    selectedSerialIds: [],
+    availableSerials: mappedSerials,
+    serialsLoading: false,
+    showSerials: false,
+    isDealerSerial: true,
+    isManualProduct: isManual,
+  }
     })
 
     if (merge) {
@@ -254,6 +260,8 @@ const handleAddProductFromPicker = (p: AssignedProduct) => {
     productId: p.productId ?? null,
     productName: p.productName,
     sku: p.sku ?? '',
+      description: '',           
+    mrp: (p as any).mrp ?? 0,  
     quantity: p.hasSerialNumbers ? 0 : 1,
     sellingPrice: p.sellingPrice ?? 0,
     gstRate: p.gstRate ?? 0,
@@ -318,6 +326,8 @@ const filteredDealers = dealers.filter(d =>
         productId: so.productId ?? '',
         productName: so.product?.name ?? so.productName ?? '',
         sku: '',
+        description: so.description ?? '',       
+        mrp: so.mrp ?? 0,                         
         quantity: so.quantity,
         sellingPrice: so.sellingPrice,
         gstRate: so.gstRate ?? so.product?.gstRate ?? 0,
@@ -400,6 +410,8 @@ const filteredDealers = dealers.filter(d =>
         productId: so.productId,
         productName: so.product?.name ?? so.productName ?? '',
         sku: '',
+        description: so.description ?? '',     
+        mrp: so.mrp ?? 0,                         
         quantity: so.quantity,
         sellingPrice: so.sellingPrice,
         gstRate: so.gstRate ?? so.product?.gstRate ?? 0,
@@ -474,6 +486,8 @@ const filteredDealers = dealers.filter(d =>
         productId: product.id,
         productName: product.name,
         sku: product.sku,
+         description: (product as any).description ?? '',   // 👈 NEW
+        mrp: (product as any).mrp ?? 0,         
         sellingPrice: product.sellingPrice ?? 0,
         gstRate: product.gstRate,
         hasSerialNumbers: product.hasSerialNumbers,
@@ -547,13 +561,13 @@ const addManualRow = () => {
   setDropLoading(p => p.filter((_, i) => i !== idx))
 }
 
-const updateItem = (idx: number, field: keyof LineItem, val: number) => {
+const updateItem = (idx: number, field: keyof LineItem, val: number | string) => {
   setItems(prev => {
     const n = [...prev]
     const item: any = { ...n[idx], [field]: val }
 
     if (field === 'quantity' && item.hasSerialNumbers && !item.isManualProduct) {
-      const qty = Math.max(0, Math.floor(val))
+      const qty = Math.max(0, Math.floor(Number(val)))
       if (item.selectedSerialIds.length > qty) {
         item.selectedSerialIds = item.selectedSerialIds.slice(0, qty)
       } else if (item.selectedSerialIds.length < qty) {
@@ -608,6 +622,8 @@ const updateItem = (idx: number, field: keyof LineItem, val: number) => {
   items: items.map(it => ({
     productId:       it.productId || null,
     productName:     it.productName,
+      description:     it.description || undefined,    
+    mrp:             it.mrp || undefined,
     quantity:        it.quantity,
     sellingPrice:    it.sellingPrice,
     gstRate:         it.gstRate,
@@ -775,7 +791,7 @@ const updateItem = (idx: number, field: keyof LineItem, val: number) => {
                   {/* Row */}
                   <div
                     className="grid gap-3 p-3 items-start"
-                    style={{ gridTemplateColumns: '1fr 70px 110px 70px 100px 36px' }}
+                   style={{ gridTemplateColumns: '1fr 70px 90px 110px 70px 100px 36px' }}
                   >
                     {/* Product */}
                     <div>
@@ -869,6 +885,16 @@ const updateItem = (idx: number, field: keyof LineItem, val: number) => {
                       />
                     </div>
 
+                      <div>
+    <label className="block text-xs font-medium text-gray-400 mb-1">MRP (₹)</label>
+    <input type="number" min={0} step="0.01"
+      value={item.mrp}
+      onChange={e => updateItem(idx, 'mrp', Number(e.target.value))}
+      className={inputCls}
+    />
+  </div>
+
+
                     {/* Rate */}
                     <div>
                       <label className="block text-xs font-medium text-gray-400 mb-1">Rate (₹)</label>
@@ -910,6 +936,19 @@ const updateItem = (idx: number, field: keyof LineItem, val: number) => {
 </button>
                     </div>
                   </div>
+
+                  {/* Description — NEW, row ke neeche full width */}
+<div className="px-3 pb-3">
+  <label className="block text-xs font-medium text-gray-400 mb-1">
+    Description <span className="text-gray-300 font-normal">(invoice pe product ke neeche print hoga)</span>
+  </label>
+  <input
+    value={item.description}
+    onChange={e => updateItem(idx, 'description', e.target.value)}
+    placeholder="e.g. Colour: Black, Warranty: 1 Year"
+    className={inputCls}
+  />
+</div>
 
                   {/* Serial numbers */}
                   {item.hasSerialNumbers && (item.productId || item.isManualProduct) && (

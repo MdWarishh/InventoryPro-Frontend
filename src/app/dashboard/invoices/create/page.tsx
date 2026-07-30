@@ -30,9 +30,11 @@ interface AvailableSerial {
 }
 
 interface LineItem {
-  productId: string | null    // null = manual/historical free-text product
+  productId: string | null     
   productName: string
   sku: string
+  description: string      
+  mrp: number     
   quantity: number
   sellingPrice: number
   gstRate: number
@@ -47,7 +49,8 @@ interface LineItem {
 
 const emptyItem = (): LineItem => ({
   productId: '', productName: '', sku: '',
-  quantity: 1, sellingPrice: 0, gstRate: 0,  // ✅ default 0, user set karega
+  description: '', mrp: 0,               // 👈 NEW
+  quantity: 1, sellingPrice: 0, gstRate: 0,
   hasSerialNumbers: false,
   availableSerials: [], serialsLoading: false,
   selectedSerialIds: [], showSerials: false,
@@ -56,6 +59,7 @@ const emptyItem = (): LineItem => ({
 
 const emptyManualItem = (): LineItem => ({
   productId: null, productName: '', sku: '',
+  description: '', mrp: 0,               // 👈 NEW
   quantity: 1, sellingPrice: 0, gstRate: 0,
   hasSerialNumbers: false,
   availableSerials: [], serialsLoading: false,
@@ -253,8 +257,9 @@ const [showProductPicker, setShowProductPicker] = useState(false)
         productId:         product.id,
         productName:       product.name,
         sku:               product.sku,
+        description:       (product as any).description ?? '', 
+        mrp:               (product as any).mrp ?? 0,             
         sellingPrice:      product.sellingPrice ?? 0,
-        // ✅ DB se aaya actual gstRate use karo
         gstRate:           product.gstRate ?? 0,
         hasSerialNumbers:  product.hasSerialNumbers,
         selectedSerialIds: [],
@@ -314,6 +319,8 @@ const [showProductPicker, setShowProductPicker] = useState(false)
     productId: p.productId ?? null,
     productName: p.productName,
     sku: p.sku ?? '',
+     description: '',          
+    mrp: (p as any).mrp ?? 0,  
     quantity: p.hasSerialNumbers ? 0 : 1,
     sellingPrice: p.sellingPrice ?? 0,
     gstRate: p.gstRate ?? 0,
@@ -362,13 +369,13 @@ const addManualRow = () => {
     setDropLoading(p => p.filter((_, i) => i !== idx))
   }
 
-  const updateItem = (idx: number, field: keyof LineItem, val: number) => {
+const updateItem = (idx: number, field: keyof LineItem, val: number | string) => {
   setItems(prev => {
     const n = [...prev]
     const item: any = { ...n[idx], [field]: val }
 
     if (field === 'quantity' && item.hasSerialNumbers && !item.isManualProduct) {
-      const qty = Math.max(0, Math.floor(val))
+      const qty = Math.max(0, Math.floor(Number(val)))
       if (item.selectedSerialIds.length > qty) {
         item.selectedSerialIds = item.selectedSerialIds.slice(0, qty)
       } else if (item.selectedSerialIds.length < qty) {
@@ -430,6 +437,8 @@ const addManualRow = () => {
           // Manual product ke liye productId null bhejo — backend handle karega
           productId:       it.productId || null,
           productName:     it.productName,  
+          description:     it.description || undefined,   
+          mrp:             it.mrp || undefined,     
           quantity:        it.quantity,
           sellingPrice:    it.sellingPrice,
           gstRate:         it.gstRate,
@@ -623,7 +632,7 @@ const addManualRow = () => {
 
                       {/* Row */}
                       <div className="grid gap-3 p-3 items-start"
-                        style={{ gridTemplateColumns: '1fr 70px 110px 70px 100px 36px' }}>
+                        style={{ gridTemplateColumns: '1fr 70px 90px 110px 70px 100px 36px' }}>
 
                         {/* Product */}
                         <div>
@@ -714,6 +723,16 @@ const addManualRow = () => {
                           />
                         </div>
 
+                         {/* MRP — NEW, Rate se pehle */}
+  <div>
+    <label className="block text-xs font-medium text-gray-400 mb-1">MRP (₹)</label>
+    <input type="number" min={0} step="0.01"
+      value={item.mrp}
+      onChange={e => updateItem(idx, 'mrp', Number(e.target.value))}
+      className={inputCls}
+    />
+  </div>
+
                         {/* Rate */}
                         <div>
                           <label className="block text-xs font-medium text-gray-400 mb-1">Rate (₹)</label>
@@ -750,6 +769,19 @@ const addManualRow = () => {
                           </button>
                         </div>
                       </div>
+
+                      {/* Description — NEW, row ke neeche full width */}
+<div className="px-3 pb-3">
+  <label className="block text-xs font-medium text-gray-400 mb-1">
+    Description <span className="text-gray-300 font-normal">(invoice pe product ke neeche print hoga)</span>
+  </label>
+  <input
+    value={item.description}
+    onChange={e => updateItem(idx, 'description', e.target.value)}
+    placeholder="e.g. Colour: Black, Warranty: 1 Year"
+    className={inputCls}
+  />
+</div>
 
                       {/* Serial numbers */}
                       {item.hasSerialNumbers && (item.productId || item.isManualProduct) && (
