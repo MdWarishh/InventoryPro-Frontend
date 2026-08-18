@@ -21,6 +21,7 @@ export interface ProductInStock {
   sku: string
   brand?: string
   sellingPrice: number
+   mrp?: number  
   purchasePrice?: number
   hasSerialNumbers: boolean
   currentStock: number

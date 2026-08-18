@@ -32,7 +32,7 @@ interface Props {
 }
 
 const INIT = {
-  productId: '', branchId: '', quantity: '', purchasePrice: '',
+  productId: '', branchId: '', quantity: '', purchasePrice: '',mrp: '',
   dealerId: '', sourceNote: '', referenceNo: '', date: '', brand: '',
 }
 
@@ -121,6 +121,7 @@ export default function StockInModal({ open, editRecord, onClose, onSuccess }: P
         branchId:      editRecord.branchId ?? '',
         quantity:      String(editRecord.quantity ?? ''),
         purchasePrice: String(editRecord.purchasePrice ?? ''),
+        mrp:           String(editRecord.mrp ?? ''), 
         dealerId:      editRecord.dealer?.id ?? '',
         sourceNote:    editRecord.sourceNote ?? '',
         referenceNo:   editRecord.referenceNo ?? '',
@@ -205,6 +206,7 @@ export default function StockInModal({ open, editRecord, onClose, onSuccess }: P
         await stockService.updateStockIn(editRecord.id, {
           quantity:      qty,
           purchasePrice: Number(form.purchasePrice),
+            mrp:           Number(form.mrp) || 0, 
           dealerId:      form.dealerId || undefined,
           sourceNote:    form.sourceNote || undefined,
           referenceNo:   form.referenceNo || undefined,
@@ -217,6 +219,7 @@ export default function StockInModal({ open, editRecord, onClose, onSuccess }: P
           branchId:      form.branchId,
           quantity:      qty,
           purchasePrice: Number(form.purchasePrice),
+          mrp:           Number(form.mrp) || 0,
           dealerId:      form.dealerId || undefined,
           sourceNote:    form.sourceNote || undefined,
           referenceNo:   form.referenceNo || undefined,
@@ -336,6 +339,11 @@ export default function StockInModal({ open, editRecord, onClose, onSuccess }: P
                 <Input type="number" min="0" placeholder="0.00" value={form.purchasePrice}
                   onChange={e => set('purchasePrice', e.target.value)} required />
               </div>
+              <div className="col-span-2 space-y-1.5">
+  <Label>MRP (₹)</Label>
+  <Input type="number" min="0" placeholder="0.00" value={form.mrp}
+    onChange={e => set('mrp', e.target.value)} />
+</div>
             </div>
           </div>
 

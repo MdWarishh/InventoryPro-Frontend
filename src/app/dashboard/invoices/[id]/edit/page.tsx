@@ -260,8 +260,8 @@ const handleAddProductFromPicker = (p: AssignedProduct) => {
     productId: p.productId ?? null,
     productName: p.productName,
     sku: p.sku ?? '',
-      description: '',           
-    mrp: (p as any).mrp ?? 0,  
+    description: '',           
+    mrp: p.mrp ?? 0,
     quantity: p.hasSerialNumbers ? 0 : 1,
     sellingPrice: p.sellingPrice ?? 0,
     gstRate: p.gstRate ?? 0,
@@ -350,95 +350,95 @@ const filteredDealers = dealers.filter(d =>
   }
 
   // ── Pre-fill: DEALER invoice ──────────────────────────────────────────────
-  // Dealer can't be changed on edit, and we don't let users add brand-new
-  // dealer line items here (same as the create flow, which auto-fills from
-  // unbilled stock) — but price, quantity, GST, and serial selection are
-  // all editable. Serial pool = serials already on this invoice + dealer's
-  // currently unbilled stock for that same product.
- const prefillDealerItems = async (inv: Invoice) => {
-  console.log('DEALER INVOICE STOCKOUTS:', inv.stockOuts)   
-  console.log('DEALER ID:', inv.dealerId)
-    let unbilledByProductId: Record<string, any> = {}
-    if (inv.dealerId) {
-      try {
-        const res = await dealersService.getUnbilledStock(inv.dealerId)
-        const products = res?.data?.products ?? []
-        for (const p of products) {
-          if (p.productId) unbilledByProductId[p.productId] = p
-        }
-      } catch {
-        // if this fails, user still sees existing items — just can't swap serials
+const prefillDealerItems = async (inv: Invoice) => {
+  let unbilledByProductId: Record<string, any> = {}
+  let unbilledByProductName: Record<string, any> = {}   // ✅ ADD
+
+  if (inv.dealerId) {
+    try {
+      const res = await dealersService.getUnbilledStock(inv.dealerId)
+      const products = res?.data?.products ?? []
+      for (const p of products) {
+        if (p.productId) unbilledByProductId[p.productId] = p
+        else unbilledByProductName[p.productName] = p   // ✅ ADD
       }
+    } catch {}
+  }
+
+  const preFilledItems: LineItem[] = (inv.stockOuts ?? []).map(so => {
+    const isManual = !so.productId
+    let originalSerialObjs: SerialNumber[] = []
+    let freshSerials: SerialNumber[] = []
+
+    if (isManual) {
+      // ✅ FIX — manualConsumption se histId-tagged serials reconstruct karo (productName guess nahi)
+      const consumption = (so as any).manualConsumption ?? []
+      originalSerialObjs = consumption.map((c: { histId: string; sn: string }) => ({
+        id: `hist_${c.histId}_${c.sn}`,
+        serialNumber: c.sn,
+        status: 'MANUAL' as any,
+        productId: '',
+        branchId: user?.branchId ?? '',
+        createdAt: '', updatedAt: '',
+      }))
+
+      const unbilledManual = unbilledByProductName[so.productName ?? so.product?.name ?? '']
+      freshSerials = (unbilledManual?.serials ?? []).map((s: any) => ({
+        id: s.id, serialNumber: s.serialNumber, status: 'MANUAL' as any,
+        productId: '', branchId: user?.branchId ?? '', createdAt: '', updatedAt: '',
+      }))
+    } else {
+      const originalSerials = (inv.dealerSerials ?? []).filter(s => s.productId === so.productId)
+      originalSerialObjs = originalSerials.map(s => ({
+        id: s.id, serialNumber: s.serialNumber,
+        status: (s.historicalStockId ? 'DEALER_HISTORICAL' : 'TRANSFERRED') as any,
+        productId: so.productId ?? '', branchId: user?.branchId ?? '', createdAt: '', updatedAt: '',
+      }))
+      const unbilled = so.productId ? unbilledByProductId[so.productId] : undefined
+      freshSerials = (unbilled?.serials ?? []).map((s: any) => ({
+        id: s.id, serialNumber: s.serialNumber,
+        status: (s.type === 'manual' ? 'MANUAL' : s.type === 'dealer_historical' ? 'DEALER_HISTORICAL' : 'TRANSFERRED') as any,
+        productId: so.productId ?? '', branchId: user?.branchId ?? '', createdAt: '', updatedAt: '',
+      }))
     }
 
-    const preFilledItems: LineItem[] = (inv.stockOuts ?? []).map(so => {
-      const isManual = !so.productId
+    const mergedSerials = [
+      ...originalSerialObjs,
+      ...freshSerials.filter(f => !originalSerialObjs.some(o => o.id === f.id)),
+    ]
+    const hasSerials = mergedSerials.length > 0
 
-      // Serials already on this invoice for this product (dealer serials are
-      // linked via dealerInvoiceId, not stockOutId, so they come from inv.dealerSerials)
-      const originalSerials = (inv.dealerSerials ?? []).filter(s => s.productId === so.productId)
-      const originalSerialObjs: SerialNumber[] = originalSerials.map(s => ({
-        id: s.id,
-        serialNumber: s.serialNumber,
-        status: (s.historicalStockId ? 'DEALER_HISTORICAL' : 'TRANSFERRED') as any,
-        productId: so.productId ?? '',
-        branchId: user?.branchId ?? '',
-        createdAt: '',
-        updatedAt: '',
-      }))
+    return {
+      productId: so.productId,
+      productName: so.product?.name ?? so.productName ?? '',
+      sku: '',
+      description: so.description ?? '',
+      mrp: so.mrp ?? 0,
+      quantity: so.quantity,
+      sellingPrice: so.sellingPrice,
+      gstRate: so.gstRate ?? so.product?.gstRate ?? 0,
+      hasSerialNumbers: hasSerials,
+      availableSerials: mergedSerials,
+      serialsLoading: false,
+      selectedSerialIds: originalSerialObjs.map(s => s.id),   // ✅ manual products bhi ab sahi pre-select
+      showSerials: hasSerials,
+      isDealerSerial: true,
+      isManualProduct: isManual,
+    }
+  })
 
-      // Fresh unbilled serials for this same product (so user can swap)
-      const unbilled = so.productId ? unbilledByProductId[so.productId] : undefined
-      const freshSerials: SerialNumber[] = (unbilled?.serials ?? []).map((s: any) => ({
-        id: s.id,
-        serialNumber: s.serialNumber,
-        status: (s.type === 'manual' ? 'MANUAL' : s.type === 'dealer_historical' ? 'DEALER_HISTORICAL' : 'TRANSFERRED') as any,
-        productId: so.productId ?? '',
-        branchId: user?.branchId ?? '',
-        createdAt: '',
-        updatedAt: '',
-      }))
-
-      const mergedSerials = [
-        ...originalSerialObjs,
-        ...freshSerials.filter(f => !originalSerialObjs.some(o => o.id === f.id)),
-      ]
-
-      const hasSerials = mergedSerials.length > 0
-
-      return {
-        productId: so.productId,
-        productName: so.product?.name ?? so.productName ?? '',
-        sku: '',
-        description: so.description ?? '',     
-        mrp: so.mrp ?? 0,                         
-        quantity: so.quantity,
-        sellingPrice: so.sellingPrice,
-        gstRate: so.gstRate ?? so.product?.gstRate ?? 0,
-        hasSerialNumbers: hasSerials,
-        availableSerials: mergedSerials,
-        serialsLoading: false,
-        selectedSerialIds: originalSerials.map(s => s.id),
-        showSerials: hasSerials,
-        isDealerSerial: true,
-        isManualProduct: isManual,
-      }
-    })
-
-    setItems(preFilledItems.length ? preFilledItems : [emptyItem()])
-    setProductSearch(preFilledItems.map(i => i.productName))
-    setProductResults(preFilledItems.map(() => []))
-    setShowDropdown(preFilledItems.map(() => false))
-    setDropLoading(preFilledItems.map(() => false))
-    if (inv.dealerId) {
-  try {
-    const ap = await dealersService.getAssignedProducts(inv.dealerId)
-    setAssignedProducts(ap?.data?.products ?? [])
-  } catch {
-    setAssignedProducts([])
+  setItems(preFilledItems.length ? preFilledItems : [emptyItem()])
+  setProductSearch(preFilledItems.map(i => i.productName))
+  setProductResults(preFilledItems.map(() => []))
+  setShowDropdown(preFilledItems.map(() => false))
+  setDropLoading(preFilledItems.map(() => false))
+  if (inv.dealerId) {
+    try {
+      const ap = await dealersService.getAssignedProducts(inv.dealerId)
+      setAssignedProducts(ap?.data?.products ?? [])
+    } catch { setAssignedProducts([]) }
   }
 }
-  }
 
   // ── Derived totals ────────────────────────────────────────────────────────
   const subtotal  = items.reduce((s, it) => s + it.sellingPrice * it.quantity, 0)
@@ -487,7 +487,7 @@ const filteredDealers = dealers.filter(d =>
         productName: product.name,
         sku: product.sku,
          description: (product as any).description ?? '',   // 👈 NEW
-        mrp: (product as any).mrp ?? 0,         
+        mrp: product.mrp ?? 0,    
         sellingPrice: product.sellingPrice ?? 0,
         gstRate: product.gstRate,
         hasSerialNumbers: product.hasSerialNumbers,

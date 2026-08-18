@@ -7,19 +7,14 @@ import { createPortal } from 'react-dom'
 import {
   FileText, Plus, AlertCircle, Loader2, Eye,
   IndianRupee, TrendingUp, Receipt, ArrowUpRight,
-  MoreVertical, Download, Pencil, Trash2,
+  MoreVertical, Download, Pencil, Trash2, CalendarDays, X,
 } from 'lucide-react'
 import { getAllInvoices, getInvoiceById, deleteInvoice } from '@/services/invoice.service'
 import { dealersService } from '@/services/dealers.service'
 import type { Dealer, MainInvoice } from '@/types/dealers.types'
+import { Input } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
 import InvoiceDocument from '../../invoices/_components/InvoiceDocument'
-// ↑ Adjust this relative path if InvoiceDocument lives elsewhere in your tree —
-// it must point to the same component InvoiceTable.tsx imports.
-
-// ─── Props ────────────────────────────────────────────────────────────────────
-// Accepts either:
-//   - dealerId: string  (passed from page.tsx as <InvoicesTab dealerId={id} />)
-//   - dealer: Dealer    (legacy – kept for backward compat)
 
 interface InvoicesTabProps {
   dealerId?: string
@@ -33,7 +28,6 @@ const fmt = (n: number) =>
 const fmtDate = (d: string) =>
   new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
 
-// ── product/manual-item name fallback (productId null ho sakta hai manual items ke liye) ──
 const modelNamesSummary = (stockOuts: MainInvoice['stockOuts']): string => {
   if (!stockOuts?.length) return '—'
   return stockOuts.map(so => so.product?.name ?? so.productName ?? 'Unknown').join(', ')
@@ -48,7 +42,6 @@ function WhatsAppIcon({ size = 14 }: { size?: number }) {
   )
 }
 
-// ─── WhatsApp send ────────────────────────────────────────────────────────────
 function openWhatsApp(inv: MainInvoice) {
   if (!inv.customerPhone) return
   const raw = inv.customerPhone.replace(/\D/g, '')
@@ -77,7 +70,6 @@ Providing Better Hearing, Better Living 💙`
   window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank')
 }
 
-// ─── PDF download (same logic as InvoiceTable.tsx) ───────────────────────────
 async function downloadInvoicePDF(invoiceId: string, invoiceNumber: string) {
   if (typeof window === 'undefined') return
 
@@ -144,6 +136,10 @@ export default function InvoicesTab({ dealerId: dealerIdProp, dealer }: Invoices
   const [listError,   setListError]   = useState<string | null>(null)
   const [deletingId,  setDeletingId]  = useState<string | null>(null)
 
+  // ✅ NEW — date range filter
+  const [startDate, setStartDate] = useState('')
+  const [endDate, setEndDate] = useState('')
+
   // ── Load invoices ───────────────────────────────────────────────────────────
   const loadInvoices = useCallback(async () => {
     if (!dealerId) { setListLoading(false); return }
@@ -152,7 +148,10 @@ export default function InvoicesTab({ dealerId: dealerIdProp, dealer }: Invoices
     setListError(null)
 
     try {
-      const res = await dealersService.getMainInvoices(dealerId)
+      const res = await dealersService.getMainInvoices(dealerId, {
+        startDate: startDate || undefined,
+        endDate: endDate || undefined,
+      })
       const list = res?.data?.invoices ?? (res as any)?.invoices ?? []
       setInvoices(list)
     } catch {
@@ -169,7 +168,7 @@ export default function InvoicesTab({ dealerId: dealerIdProp, dealer }: Invoices
     } finally {
       setListLoading(false)
     }
-  }, [dealerId, dealerPhone])
+  }, [dealerId, dealerPhone, startDate, endDate])
 
   useEffect(() => { loadInvoices() }, [loadInvoices])
 
@@ -178,7 +177,6 @@ export default function InvoicesTab({ dealerId: dealerIdProp, dealer }: Invoices
     router.push(`/dashboard/invoices/create?dealerId=${dealerId}`)
   }
 
-  // ── Delete handler — same deleteInvoice() used by the main invoices page ───
   const handleDelete = useCallback(async (id: string) => {
     if (!confirm('Delete this invoice? This action cannot be undone.')) return
     setDeletingId(id)
@@ -192,8 +190,14 @@ export default function InvoicesTab({ dealerId: dealerIdProp, dealer }: Invoices
     }
   }, [])
 
+  const clearDateFilter = () => {
+    setStartDate('')
+    setEndDate('')
+  }
+
   const totalInvoiced = invoices.reduce((s, inv) => s + (Number(inv.totalAmount) || 0), 0)
   const avgInvoice    = invoices.length ? totalInvoiced / invoices.length : 0
+  const hasDateFilter = !!(startDate || endDate)
 
   // ── Render ──────────────────────────────────────────────────────────────────
   return (
@@ -201,8 +205,6 @@ export default function InvoicesTab({ dealerId: dealerIdProp, dealer }: Invoices
 
       {/* ── Stats bar + Generate button ── */}
       <div className="flex items-center justify-between flex-wrap gap-3">
-
-        {/* Stats pills */}
         <div className="flex items-center gap-2 flex-wrap">
           <StatPill icon={<IndianRupee size={12} />} label="Total invoiced" value={fmt(totalInvoiced)} accent="violet" />
           <StatPill icon={<Receipt size={12} />}     label="Invoices"       value={String(invoices.length)} accent="blue" />
@@ -211,7 +213,6 @@ export default function InvoicesTab({ dealerId: dealerIdProp, dealer }: Invoices
           )}
         </div>
 
-        {/* Generate Invoice button */}
         <button
           onClick={handleGenerateInvoice}
           disabled={!dealerId}
@@ -231,6 +232,36 @@ export default function InvoicesTab({ dealerId: dealerIdProp, dealer }: Invoices
         </button>
       </div>
 
+      {/* ── Date Filter — ✅ NEW ── */}
+      <div className="flex items-center gap-2 flex-wrap px-4 py-3 rounded-xl border border-border bg-card">
+        <CalendarDays className="w-4 h-4 text-muted-foreground shrink-0" />
+        <span className="text-xs font-medium text-foreground shrink-0">Filter by date:</span>
+        <Input
+          type="date"
+          value={startDate}
+          onChange={(e) => setStartDate(e.target.value)}
+          className="h-8 text-xs w-auto"
+        />
+        <span className="text-xs text-muted-foreground">to</span>
+        <Input
+          type="date"
+          value={endDate}
+          onChange={(e) => setEndDate(e.target.value)}
+          className="h-8 text-xs w-auto"
+        />
+        {hasDateFilter && (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={clearDateFilter}
+            className="h-8 text-xs gap-1 text-muted-foreground hover:text-foreground"
+          >
+            <X className="w-3 h-3" />
+            Clear
+          </Button>
+        )}
+      </div>
+
       {/* ── Content area ── */}
       {listLoading ? (
         <div className="flex items-center justify-center gap-2.5 py-16 text-muted-foreground text-sm">
@@ -245,7 +276,7 @@ export default function InvoicesTab({ dealerId: dealerIdProp, dealer }: Invoices
         </div>
 
       ) : invoices.length === 0 ? (
-        <EmptyState onGenerate={handleGenerateInvoice} />
+        <EmptyState onGenerate={handleGenerateInvoice} hasDateFilter={hasDateFilter} onClearFilter={clearDateFilter} />
 
       ) : (
         <div className="space-y-2">
@@ -288,8 +319,6 @@ function StatPill({
   )
 }
 
-// ── 3-dot action dropdown — portal-based so it never gets clipped by an
-// ancestor's overflow:hidden/auto (the dealer tab panel, card borders, etc.) ──
 function ActionDropdown({
   inv, onDelete, isDeleting, onView, onEdit,
 }: {
@@ -304,9 +333,8 @@ function ActionDropdown({
   const [coords, setCoords] = useState<{ top: number; left: number } | null>(null)
   const btnRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
-  const isDealerInv = !!inv.dealerId
 
-  const MENU_WIDTH = 176 // w-44
+  const MENU_WIDTH = 176
 
   const computePosition = useCallback(() => {
     const btn = btnRef.current
@@ -315,19 +343,14 @@ function ActionDropdown({
     const viewportW = window.innerWidth
     const viewportH = window.innerHeight
 
-    // Default: open below, right-aligned to the button
     let left = rect.right - MENU_WIDTH
     let top = rect.bottom + 4
 
-    // Clamp horizontally so it never goes off-screen on small screens
     if (left < 8) left = 8
     if (left + MENU_WIDTH > viewportW - 8) left = viewportW - MENU_WIDTH - 8
 
-    // Estimate menu height (rough, enough to decide flip direction) — recalculated
-    // precisely after mount via menuRef below if needed.
     const estimatedMenuHeight = 230
     if (top + estimatedMenuHeight > viewportH - 8) {
-      // Not enough room below — open upwards instead
       top = rect.top - estimatedMenuHeight - 4
       if (top < 8) top = 8
     }
@@ -341,7 +364,6 @@ function ActionDropdown({
     setOpen(v => !v)
   }, [open, computePosition])
 
-  // Re-clamp once the menu is actually measured (more accurate than the estimate above)
   useEffect(() => {
     if (!open) return
     const menu = menuRef.current
@@ -361,7 +383,6 @@ function ActionDropdown({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
-  // Close on outside click, scroll, or resize (so it never sits in a stale position)
   useEffect(() => {
     if (!open) return
     const handleClick = (e: MouseEvent) => {
@@ -446,17 +467,17 @@ function ActionDropdown({
         {downloading ? 'Downloading...' : 'Download PDF'}
       </button>
 
-     <button
-  onClick={() => { setOpen(false); onEdit() }}
-  className="flex items-center gap-2.5 w-full px-3.5 py-2.5 text-sm
-    text-gray-700 dark:text-gray-300
-    hover:bg-amber-50 dark:hover:bg-amber-900/20
-    hover:text-amber-600 dark:hover:text-amber-400
-    transition-colors"
->
-  <Pencil size={13} className="shrink-0" />
-  Edit Invoice
-</button>
+      <button
+        onClick={() => { setOpen(false); onEdit() }}
+        className="flex items-center gap-2.5 w-full px-3.5 py-2.5 text-sm
+          text-gray-700 dark:text-gray-300
+          hover:bg-amber-50 dark:hover:bg-amber-900/20
+          hover:text-amber-600 dark:hover:text-amber-400
+          transition-colors"
+      >
+        <Pencil size={13} className="shrink-0" />
+        Edit Invoice
+      </button>
 
       <div className="border-t border-gray-100 dark:border-gray-800 my-0.5" />
 
@@ -521,12 +542,10 @@ function InvoiceRow({
       hover:border-primary/30 hover:shadow-sm
       transition-all duration-150
     ">
-      {/* Left — invoice number + meta */}
       <div
         className="flex items-center gap-4 min-w-0 flex-1 cursor-pointer"
         onClick={goToDetail}
       >
-        {/* Icon */}
         <div className="
           w-9 h-9 rounded-lg shrink-0 flex items-center justify-center
           bg-primary/8 text-primary border border-primary/10
@@ -556,7 +575,6 @@ function InvoiceRow({
         </div>
       </div>
 
-      {/* Right — amount + actions */}
       <div className="flex items-center gap-3 shrink-0">
         <div className="text-right cursor-pointer" onClick={goToDetail}>
           <div className="text-sm font-bold text-foreground tabular-nums">{fmt(inv.totalAmount)}</div>
@@ -579,29 +597,53 @@ function InvoiceRow({
   )
 }
 
-function EmptyState({ onGenerate }: { onGenerate: () => void }) {
+function EmptyState({
+  onGenerate, hasDateFilter, onClearFilter,
+}: {
+  onGenerate: () => void
+  hasDateFilter?: boolean
+  onClearFilter?: () => void
+}) {
   return (
     <div className="flex flex-col items-center justify-center py-16 gap-4 text-center">
       <div className="w-14 h-14 rounded-2xl bg-muted flex items-center justify-center border border-border">
         <FileText size={22} className="text-muted-foreground opacity-60" />
       </div>
       <div>
-        <p className="text-sm font-semibold text-foreground">No invoices yet</p>
+        <p className="text-sm font-semibold text-foreground">
+          {hasDateFilter ? 'No invoices in this date range' : 'No invoices yet'}
+        </p>
         <p className="text-xs text-muted-foreground mt-1 max-w-[220px]">
-          Generate your first invoice for this dealer to track billing history.
+          {hasDateFilter
+            ? 'Try a different date range or clear the filter.'
+            : 'Generate your first invoice for this dealer to track billing history.'}
         </p>
       </div>
-      <button
-        onClick={onGenerate}
-        className="
-          inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold
-          border-2 border-dashed border-border text-muted-foreground
-          hover:border-primary/50 hover:text-primary hover:bg-primary/5
-          transition-all duration-150
-        "
-      >
-        <Plus size={15} /> Generate Invoice
-      </button>
+      {hasDateFilter ? (
+        <button
+          onClick={onClearFilter}
+          className="
+            inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold
+            border-2 border-dashed border-border text-muted-foreground
+            hover:border-primary/50 hover:text-primary hover:bg-primary/5
+            transition-all duration-150
+          "
+        >
+          <X size={15} /> Clear date filter
+        </button>
+      ) : (
+        <button
+          onClick={onGenerate}
+          className="
+            inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold
+            border-2 border-dashed border-border text-muted-foreground
+            hover:border-primary/50 hover:text-primary hover:bg-primary/5
+            transition-all duration-150
+          "
+        >
+          <Plus size={15} /> Generate Invoice
+        </button>
+      )}
     </div>
   )
 }

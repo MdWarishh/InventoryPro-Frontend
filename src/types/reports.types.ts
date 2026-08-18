@@ -15,11 +15,12 @@ export interface DashboardStats {
   totalProducts: number
   recentStockIns: RecentStock[]
   recentStockOuts: RecentStock[]
-  // ✅ Naye fields — profit calculation ke liye (backend se aa rahe hain)
   totalRevenue: number
   totalExpense: number
   totalProfit: number
+  monthExpense: number        // ✅ NEW
   monthProfit: number
+  totalStockValueMrp: number  // ✅ NEW
 }
 
 export interface RecentStock {

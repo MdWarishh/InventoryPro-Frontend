@@ -5,7 +5,7 @@ import {
   Undo2, AlertCircle, Loader2, Hash, CalendarDays, FileText,
 } from 'lucide-react'
 import { branchesService, dealersService } from '@/services/dealers.service'
-import type { StockSummaryItem, Branch } from '@/types/dealers.types'
+import type { StockSummaryItem, Branch, CreateSalesReturnPayload } from '@/types/dealers.types'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
   DialogDescription, DialogFooter,
@@ -19,16 +19,8 @@ import {
 } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 
-// ─── Types ────────────────────────────────────────────────────────────────────
-
-export interface CreateSalesReturnPayload {
-  productId: string
-  branchId: string
-  quantity: number
-  serialNumberIds?: string[]
-  notes?: string
-  date?: string
-}
+// ✅ Re-export so existing `import ... { type CreateSalesReturnPayload } from './SalesReturnModal'` keeps working
+export type { CreateSalesReturnPayload }
 
 interface DealerSerial {
   id: string
@@ -73,7 +65,8 @@ export default function SalesReturnModal({
   const [selectedSerialIds, setSelectedSerialIds] = useState<string[]>([])
   const [loadingSerials, setLoadingSerials] = useState(false)
 
-  const availableProducts = stockSummary.filter((s) => s.balance > 0)
+  // ✅ currentStock = units currently with dealer (was `.balance`)
+ const availableProducts = stockSummary.filter((s) => s.currentStock > 0)
 
   const selectedSummary = stockSummary.find((s) => getProductKey(s.product) === form.productId)
   const isHistoricalManual = selectedSummary ? !selectedSummary.product.id : false
@@ -82,7 +75,7 @@ export default function SalesReturnModal({
   // Serial section — real serial product + manual historical dono ke liye
   const showSerialSection = (isSerialProduct || isHistoricalManual) && !!form.productId
 
-  const maxQty = selectedSummary?.balance ?? 0
+  const maxQty = selectedSummary?.currentStock ?? 0
   const effectiveQty = (isSerialProduct || isHistoricalManual) ? selectedSerialIds.length : form.quantity
 
   // Reset on open + load branches
@@ -138,39 +131,38 @@ export default function SalesReturnModal({
         [k]: e.target.type === 'number' ? Number(e.target.value) : e.target.value,
       }))
 
-const handleSubmit = async (e: React.FormEvent) => {
-  e.preventDefault()
-  setError(null)
-  if (!form.productId) return setError('Please select a product')
-  if (!form.branchId) return setError('Please select a branch to return stock to')
-  if ((isSerialProduct || isHistoricalManual) && selectedSerialIds.length === 0)
-    return setError('Please select serial numbers to return')
-  if (!isSerialProduct && !isHistoricalManual && form.quantity < 1)
-    return setError('Quantity must be at least 1')
-  if (!isSerialProduct && !isHistoricalManual && form.quantity > maxQty)
-    return setError(`Dealer only has ${maxQty} units to return`)
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError(null)
+    if (!form.productId) return setError('Please select a product')
+    if (!form.branchId) return setError('Please select a branch to return stock to')
+    if ((isSerialProduct || isHistoricalManual) && selectedSerialIds.length === 0)
+      return setError('Please select serial numbers to return')
+    if (!isSerialProduct && !isHistoricalManual && form.quantity < 1)
+      return setError('Quantity must be at least 1')
+    if (!isSerialProduct && !isHistoricalManual && form.quantity > maxQty)
+      return setError(`Dealer only has ${maxQty} units to return`)
 
-  try {
-    setSaving(true)
+    try {
+      setSaving(true)
 
-    const actualProductId = isHistoricalManual ? '' : form.productId
+      const actualProductId = isHistoricalManual ? '' : form.productId
 
-    await onSubmit({
-      ...form,
-      productId: actualProductId,
-      quantity: (isSerialProduct || isHistoricalManual) ? selectedSerialIds.length : form.quantity,
-      ...((isSerialProduct || isHistoricalManual) && selectedSerialIds.length > 0 && {
-        serialNumberIds: selectedSerialIds,
-      }),
-      ...(isHistoricalManual && { productName: selectedSummary?.product.name }),  // ✅ ye line add karo
-    })
-  } catch (err) {
-    setError(err instanceof Error ? err.message : 'Failed to record return')
-  } finally {
-    setSaving(false)
+      await onSubmit({
+        ...form,
+        productId: actualProductId,
+        quantity: (isSerialProduct || isHistoricalManual) ? selectedSerialIds.length : form.quantity,
+        ...((isSerialProduct || isHistoricalManual) && selectedSerialIds.length > 0 && {
+          serialNumberIds: selectedSerialIds,
+        }),
+        ...(isHistoricalManual && { productName: selectedSummary?.product.name }),
+      })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to record return')
+    } finally {
+      setSaving(false)
+    }
   }
-}
-
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose() }}>
@@ -224,7 +216,7 @@ const handleSubmit = async (e: React.FormEvent) => {
                     <SelectValue placeholder="Select product to return…" />
                   </SelectTrigger>
                   <SelectContent>
-                    {availableProducts.map(({ product, balance }) => {
+                    {availableProducts.map(({ product, currentStock }) => {
                       const key = getProductKey(product)
                       return (
                         <SelectItem key={key} value={key}>
@@ -236,7 +228,7 @@ const handleSubmit = async (e: React.FormEvent) => {
                               </span>
                             )}
                             <Badge variant="secondary" className="text-[10px] h-4 px-1.5 ml-1">
-                              {balance} with dealer
+                              {currentStock} with dealer
                             </Badge>
                             {!product.id && (
                               <Badge variant="outline" className="text-[10px] h-4 px-1.5 text-amber-600 border-amber-200 bg-amber-50">
@@ -273,7 +265,7 @@ const handleSubmit = async (e: React.FormEvent) => {
                 <p className="text-[11px] text-muted-foreground">Stock will be added back to this branch</p>
               </div>
 
-              {/* Serial Numbers — real serial product + manual historical dono ke liye */}
+              {/* Serial Numbers */}
               {showSerialSection && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
@@ -300,7 +292,6 @@ const handleSubmit = async (e: React.FormEvent) => {
                     </div>
                   ) : (
                     <div className="border border-border rounded-lg overflow-hidden">
-                      {/* Select All */}
                       <button
                         type="button"
                         onClick={() => {
@@ -331,7 +322,6 @@ const handleSubmit = async (e: React.FormEvent) => {
                         </span>
                       </button>
 
-                      {/* Serial list */}
                       <div className="max-h-44 overflow-y-auto divide-y divide-border">
                         {dealerSerials.map((serial) => {
                           const isSelected = selectedSerialIds.includes(serial.id)
@@ -381,7 +371,6 @@ const handleSubmit = async (e: React.FormEvent) => {
               <SectionLabel>Quantity & Info</SectionLabel>
 
               <div className="grid grid-cols-2 gap-3">
-                {/* Quantity */}
                 <div className="space-y-1.5">
                   <Label className="text-xs font-semibold">
                     Quantity <span className="text-destructive">*</span>
@@ -406,7 +395,6 @@ const handleSubmit = async (e: React.FormEvent) => {
                   )}
                 </div>
 
-                {/* Date */}
                 <div className="space-y-1.5">
                   <Label className="text-xs font-semibold">Date</Label>
                   <div className="relative">
@@ -419,7 +407,6 @@ const handleSubmit = async (e: React.FormEvent) => {
                 </div>
               </div>
 
-              {/* Notes */}
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold">Notes</Label>
                 <div className="relative">
@@ -432,7 +419,6 @@ const handleSubmit = async (e: React.FormEvent) => {
                 </div>
               </div>
 
-              {/* Return summary banner */}
               {effectiveQty > 0 && form.branchId && (
                 <div className="flex items-center justify-between px-4 py-3 bg-amber-50 border border-amber-100 rounded-xl dark:bg-amber-950/20 dark:border-amber-900">
                   <span className="text-xs text-amber-700 dark:text-amber-400">
@@ -452,7 +438,6 @@ const handleSubmit = async (e: React.FormEvent) => {
               )}
             </div>
 
-            {/* Footer */}
             <DialogFooter className="flex-none px-5 py-4 border-t bg-muted/40 rounded-b-lg sm:justify-between">
               <div className="hidden sm:block">
                 {effectiveQty > 0 ? (

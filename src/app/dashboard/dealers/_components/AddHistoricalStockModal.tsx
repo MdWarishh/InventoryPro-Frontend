@@ -17,20 +17,11 @@ import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 import { cn } from '@/lib/utils'
 import { productsService } from '@/services/dealers.service'
+import type { AddHistoricalStockPayload } from '@/types/dealers.types'
 
-// ─── Types ────────────────────────────────────────────────────────────────────
-
-export interface AddHistoricalStockPayload {
-  productId?: string
-  productName: string
-  type: 'IN'           // ✅ always IN — OUT ka koi option nahi
-  quantity: number
-  purchasePrice: number
-  salePrice: number
-  serialNumbers: string[]
-  date: string
-  notes?: string
-}
+// ✅ Type now comes directly from '@/types/dealers.types' — no local duplicate.
+// Re-exported here only so existing imports (`./AddHistoricalStockModal`) keep working.
+export type { AddHistoricalStockPayload }
 
 interface ProductOption {
   id: string
@@ -38,6 +29,8 @@ interface ProductOption {
   sku: string
   purchasePrice?: number
   sellingPrice?: number
+  mrp?: number
+   hasSerialNumbers?: boolean
 }
 
 interface Props {
@@ -51,14 +44,17 @@ interface Props {
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 const today = () => new Date().toISOString().slice(0, 10)
+const DEFAULT_LOW_STOCK_THRESHOLD = 10
 
 const EMPTY = (): AddHistoricalStockPayload => ({
   productId: undefined,
   productName: '',
-  type: 'IN',           // ✅ hardcoded IN
+  type: 'IN',
   quantity: 0,
   purchasePrice: 0,
-  salePrice: 0,
+  dealerPurchasePrice: 0,
+  mrp: 0,                        // ✅ ADD
+  lowStockThreshold: DEFAULT_LOW_STOCK_THRESHOLD,
   serialNumbers: [],
   date: today(),
   notes: '',
@@ -85,9 +81,12 @@ export default function AddHistoricalStockModal({
   const [serialInput, setSerialInput] = useState('')
   const serialInputRef = useRef<HTMLInputElement>(null)
 
-  // Quantity = serial count
-  const quantity = form.serialNumbers.length
-  const serialsEntered = form.serialNumbers.length > 0
+
+const needsSerials = !isManual && (selectedProduct?.hasSerialNumbers ?? false)
+
+
+const quantity = needsSerials ? form.serialNumbers.length : form.quantity
+const serialsEntered = form.serialNumbers.length > 0
 
   // Reset on open
   useEffect(() => {
@@ -143,15 +142,15 @@ export default function AddHistoricalStockModal({
       ...prev,
       productId: p.id,
       productName: p.name,
-      purchasePrice: p.purchasePrice ?? 0,
-      salePrice: p.sellingPrice ?? 0,
+      purchasePrice: p.purchasePrice ?? 0,   
+      mrp: p.mrp ?? 0, 
     }))
   }
 
   const clearProduct = () => {
     setSelectedProduct(null)
     setQuery('')
-    setForm(prev => ({ ...prev, productId: undefined, productName: '', purchasePrice: 0, salePrice: 0 }))
+    setForm(prev => ({ ...prev, productId: undefined, productName: '', purchasePrice: 0 }))
   }
 
   const enableManual = () => {
@@ -185,10 +184,10 @@ export default function AddHistoricalStockModal({
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
       setForm(prev => ({ ...prev, [k]: e.target.value }))
 
-  const canSubmit =
-    !loading &&
-    form.productName.trim().length > 0 &&
-    serialsEntered
+ const canSubmit =
+  !loading &&
+  form.productName.trim().length > 0 &&
+  (needsSerials ? serialsEntered : form.quantity > 0)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -207,11 +206,11 @@ export default function AddHistoricalStockModal({
               <History className="w-4 h-4 text-indigo-500" />
             </div>
             <div>
-              <DialogTitle className="text-base font-bold">Add Historical Stock</DialogTitle>
+              <DialogTitle className="text-base font-bold">Add Past Stocks</DialogTitle>
               <DialogDescription className="text-xs mt-0.5">
-                Stock jo pehle se{' '}
+                Record stock that was already given to{' '}
                 <span className="font-medium text-foreground">{dealerName}</span>{' '}
-                ko diya tha — record karo
+                before this system was in use
               </DialogDescription>
             </div>
           </div>
@@ -221,16 +220,14 @@ export default function AddHistoricalStockModal({
         <div className="flex-none mx-6 mt-4 flex items-start gap-2.5 px-3 py-2.5 rounded-lg bg-amber-50 border border-amber-200 dark:bg-amber-950/20 dark:border-amber-800">
           <AlertCircle className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
           <p className="text-xs text-amber-700 dark:text-amber-400 leading-relaxed">
-            Ye entry sirf <strong>dealer ke record mein add hogi</strong> — aapki real-time inventory stock
-            bilkul affect nahi hogi.
+            This entry will only be added to the <strong>dealer&apos;s record</strong> — it will
+            not affect your real-time inventory stock.
           </p>
         </div>
 
         {/* Body */}
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
           <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
-
-            {/* ✅ Stock Type toggle REMOVED — sirf IN hoga */}
 
             {/* Product Search */}
             <div className="space-y-1.5">
@@ -355,7 +352,7 @@ export default function AddHistoricalStockModal({
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold flex items-center gap-1">
-                  <IndianRupee className="w-3 h-3" /> Purchase Price
+                  <IndianRupee className="w-3 h-3" /> Purchase Price to Company
                 </Label>
                 <Input
                   type="number"
@@ -368,93 +365,126 @@ export default function AddHistoricalStockModal({
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold flex items-center gap-1">
-                  <IndianRupee className="w-3 h-3" /> Sale Price
+                  <IndianRupee className="w-3 h-3" /> Purchase Price to Dealer
                 </Label>
                 <Input
                   type="number"
                   min={0}
-                  value={form.salePrice}
-                  onChange={e => setForm(prev => ({ ...prev, salePrice: Number(e.target.value) }))}
+                  value={form.dealerPurchasePrice}
+                  onChange={e => setForm(prev => ({ ...prev, dealerPurchasePrice: Number(e.target.value) }))}
                   placeholder="0"
                   className="h-10 text-sm"
                 />
               </div>
             </div>
 
+            {/* Low Stock Threshold */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold flex items-center gap-1">
+                <AlertCircle className="w-3 h-3" /> Low Stock Threshold
+                <span className="text-muted-foreground font-normal ml-1">(optional)</span>
+              </Label>
+              <Input
+                type="number"
+                min={0}
+                value={form.lowStockThreshold ?? DEFAULT_LOW_STOCK_THRESHOLD}
+                onChange={e => setForm(prev => ({ ...prev, lowStockThreshold: Number(e.target.value) }))}
+                placeholder={String(DEFAULT_LOW_STOCK_THRESHOLD)}
+                className="h-10 text-sm max-w-[160px]"
+              />
+            </div>
+
             <Separator />
 
             {/* Serial Numbers — MANDATORY */}
-            <div className="rounded-lg border border-border bg-muted/30 p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                  <Hash className="w-4 h-4 text-primary" />
-                  Serial Numbers <span className="text-destructive">*</span>
-                </div>
-                <Badge
-                  variant="secondary"
-                  className={cn(
-                    serialsEntered
-                      ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'
-                      : ''
-                  )}
-                >
-                  {quantity} {quantity === 1 ? 'unit' : 'units'}
-                </Badge>
-              </div>
+            
+           {needsSerials ? (
+  <div className="rounded-lg border border-border bg-muted/30 p-4 space-y-3">
+    <div className="flex items-center justify-between">
+      <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+        <Hash className="w-4 h-4 text-primary" />
+        Serial Numbers <span className="text-destructive">*</span>
+      </div>
+      <Badge
+        variant="secondary"
+        className={cn(
+          serialsEntered
+            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'
+            : ''
+        )}
+      >
+        {quantity} {quantity === 1 ? 'unit' : 'units'}
+      </Badge>
+    </div>
 
-              <div className="flex gap-2">
-                <Input
-                  ref={serialInputRef}
-                  placeholder={`Add serial #${form.serialNumbers.length + 1}…`}
-                  value={serialInput}
-                  onChange={e => setSerialInput(e.target.value)}
-                  onKeyDown={handleSerialKeyDown}
-                  className="font-mono uppercase h-9 text-sm"
-                />
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={addSerial}
-                  disabled={!serialInput.trim()}
-                  className="h-9 px-3 shrink-0"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                </Button>
-              </div>
+    <div className="flex gap-2">
+      <Input
+        ref={serialInputRef}
+        placeholder={`Add serial #${form.serialNumbers.length + 1}…`}
+        value={serialInput}
+        onChange={e => setSerialInput(e.target.value)}
+        onKeyDown={handleSerialKeyDown}
+        className="font-mono uppercase h-9 text-sm"
+      />
+      <Button
+        type="button"
+        variant="secondary"
+        onClick={addSerial}
+        disabled={!serialInput.trim()}
+        className="h-9 px-3 shrink-0"
+      >
+        <Plus className="w-3.5 h-3.5" />
+      </Button>
+    </div>
 
-              {form.serialNumbers.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {form.serialNumbers.map((sn, i) => (
-                    <span
-                      key={sn}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-background border border-border text-xs font-mono"
-                    >
-                      <span className="text-muted-foreground">{i + 1}.</span>
-                      {sn}
-                      <button
-                        type="button"
-                        onClick={() => removeSerial(sn)}
-                        className="text-muted-foreground hover:text-destructive transition-colors"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              )}
+    {form.serialNumbers.length > 0 && (
+      <div className="flex flex-wrap gap-1.5">
+        {form.serialNumbers.map((sn, i) => (
+          <span
+            key={sn}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-background border border-border text-xs font-mono"
+          >
+            <span className="text-muted-foreground">{i + 1}.</span>
+            {sn}
+            <button
+              type="button"
+              onClick={() => removeSerial(sn)}
+              className="text-muted-foreground hover:text-destructive transition-colors"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          </span>
+        ))}
+      </div>
+    )}
 
-              {!serialsEntered && (
-                <p className="text-xs text-muted-foreground">
-                  Serial numbers daalo — quantity automatically set ho jayegi
-                </p>
-              )}
-              {serialsEntered && (
-                <p className="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  {quantity} unit{quantity > 1 ? 's' : ''} record honge
-                </p>
-              )}
-            </div>
+    {!serialsEntered && (
+      <p className="text-xs text-muted-foreground">
+        Add serial numbers — quantity will be set automatically
+      </p>
+    )}
+    {serialsEntered && (
+      <p className="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+        <CheckCircle2 className="w-3.5 h-3.5" />
+        {quantity} unit{quantity > 1 ? 's' : ''} will be recorded
+      </p>
+    )}
+  </div>
+) : (
+  <div className="space-y-1.5">
+    <Label className="text-xs font-semibold flex items-center gap-1">
+      <Hash className="w-3 h-3" /> Quantity <span className="text-destructive">*</span>
+    </Label>
+    <Input
+      type="number"
+      min={1}
+      value={form.quantity || ''}
+      onChange={e => setForm(prev => ({ ...prev, quantity: Number(e.target.value) }))}
+      placeholder="Enter quantity"
+      className="h-10 text-sm max-w-[160px]"
+    />
+  </div>
+)}
 
             <Separator />
 
@@ -468,7 +498,7 @@ export default function AddHistoricalStockModal({
                 value={form.notes}
                 onChange={set('notes')}
                 rows={2}
-                placeholder="Koi additional context… (e.g. pehle se diya tha, purana stock)"
+                placeholder="Any additional context… (e.g. was already given, old stock)"
                 className="text-sm resize-none"
               />
             </div>

@@ -2,8 +2,8 @@
 
 import { useState, useEffect } from 'react'
 import {
-  Package, AlertCircle, Loader2, ArrowRight, Lock,
-  Warehouse, Tag, Hash, CalendarDays, IndianRupee,
+  Package, AlertCircle, Loader2, Lock,
+  Hash, IndianRupee,
 } from 'lucide-react'
 import { productsService, branchesService } from '@/services/dealers.service'
 import { dealersService } from '@/services/dealers.service'
@@ -30,6 +30,7 @@ interface ProductOption {
   sku: string
   purchasePrice?: number
   sellingPrice: number
+    mrp?: number
   hasSerialNumbers?: boolean
 }
 
@@ -41,6 +42,8 @@ interface Props {
   onSuccess: () => void
 }
 
+const DEFAULT_LOW_STOCK_THRESHOLD = 10
+
 export default function EditStockInModal({ dealerId, stockIn, open, onClose, onSuccess }: Props) {
   const [products, setProducts] = useState<ProductOption[]>([])
   const [branches, setBranches] = useState<Branch[]>([])
@@ -50,7 +53,10 @@ export default function EditStockInModal({ dealerId, stockIn, open, onClose, onS
 
   const [productId, setProductId] = useState(stockIn.productId)
   const [branchId, setBranchId] = useState(stockIn.branchId)
-  const [costPrice, setCostPrice] = useState(stockIn.purchasePrice)
+  const [costPrice, setCostPrice] = useState(stockIn.purchasePrice)                 // Company Purchase Price
+  const [dealerPurchasePrice, setDealerPurchasePrice] = useState(stockIn.dealerPurchasePrice ?? 0) // ✅ NEW
+  const [mrp, setMrp] = useState(stockIn.mrp ?? 0)                                  // ✅ NEW
+  const [lowStockThreshold, setLowStockThreshold] = useState(stockIn.lowStockThreshold ?? DEFAULT_LOW_STOCK_THRESHOLD) // ✅ NEW
   const [quantity, setQuantity] = useState(stockIn.quantity)
   const [referenceNo, setReferenceNo] = useState(stockIn.referenceNo ?? '')
   const [notes, setNotes] = useState(stockIn.sourceNote ?? '')
@@ -62,7 +68,6 @@ export default function EditStockInModal({ dealerId, stockIn, open, onClose, onS
   const [selectedSerialIds, setSelectedSerialIds] = useState<string[]>([])
   const [loadingSerials, setLoadingSerials] = useState(false)
 
-  // Already sold/billed serials — protected, cannot be deselected
   const soldSerials = (stockIn.serialNumbers ?? []).filter((s: any) =>
     s.status === 'SOLD' || s.dealerBillingStatus === 'BILLED'
   )
@@ -78,6 +83,9 @@ export default function EditStockInModal({ dealerId, stockIn, open, onClose, onS
     setProductId(stockIn.productId)
     setBranchId(stockIn.branchId)
     setCostPrice(stockIn.purchasePrice)
+    setDealerPurchasePrice(stockIn.dealerPurchasePrice ?? 0)
+    setMrp(stockIn.mrp ?? 0)
+    setLowStockThreshold(stockIn.lowStockThreshold ?? DEFAULT_LOW_STOCK_THRESHOLD)
     setQuantity(stockIn.quantity)
     setReferenceNo(stockIn.referenceNo ?? '')
     setNotes(stockIn.sourceNote ?? '')
@@ -97,7 +105,6 @@ export default function EditStockInModal({ dealerId, stockIn, open, onClose, onS
     load()
   }, [open, stockIn])
 
-  // Branch stock check
   useEffect(() => {
     if (!productId || !branchId) { setBranchStock(null); return }
     const fetch = async () => {
@@ -115,7 +122,6 @@ export default function EditStockInModal({ dealerId, stockIn, open, onClose, onS
     fetch()
   }, [productId, branchId])
 
-  // Load available serials + pre-select currently-unsold serials from this record
   useEffect(() => {
     if (!productId || !branchId || !isSerialProduct) {
       setAvailableSerials([])
@@ -125,7 +131,6 @@ export default function EditStockInModal({ dealerId, stockIn, open, onClose, onS
       setLoadingSerials(true)
       try {
         const serials = await serialService.getAvailable(productId, branchId)
-        // Merge: available (branch-wide) + already-linked serials of this stockIn (sold + unsold)
         const existingSerials = (stockIn.serialNumbers ?? []).map((s: any) => ({
           id: s.id, serialNumber: s.serialNumber,
         }))
@@ -135,7 +140,6 @@ export default function EditStockInModal({ dealerId, stockIn, open, onClose, onS
         ]
         setAvailableSerials(merged)
 
-        // Preselect: sold serials (locked) + currently-unsold-but-linked serials
         const currentlyLinkedUnsold = (stockIn.serialNumbers ?? [])
           .filter((s: any) => !(s.status === 'SOLD' || s.dealerBillingStatus === 'BILLED'))
           .map((s: any) => s.id)
@@ -154,7 +158,7 @@ export default function EditStockInModal({ dealerId, stockIn, open, onClose, onS
   }, [selectedSerialIds, isSerialProduct])
 
   const toggleSerial = (id: string) => {
-    if (soldSerialIds.has(id)) return // locked — can't deselect
+    if (soldSerialIds.has(id)) return
     setSelectedSerialIds((prev) =>
       prev.includes(id) ? prev.filter((s) => s !== id) : [...prev, id]
     )
@@ -165,6 +169,7 @@ export default function EditStockInModal({ dealerId, stockIn, open, onClose, onS
     const product = products.find((p) => p.id === newProductId)
     setProductId(newProductId)
     setCostPrice(product?.purchasePrice ?? 0)
+    setMrp(product?.mrp ?? 0) 
     setSelectedSerialIds([])
   }
 
@@ -183,6 +188,9 @@ export default function EditStockInModal({ dealerId, stockIn, open, onClose, onS
         branchId: lockProductBranch ? undefined : branchId,
         quantity: isSerialProduct ? selectedSerialIds.length : quantity,
         costPrice,
+        dealerPurchasePrice,
+        mrp,
+        lowStockThreshold,
         referenceNo,
         notes,
         ...(isSerialProduct && { serialNumberIds: selectedSerialIds }),
@@ -196,7 +204,7 @@ export default function EditStockInModal({ dealerId, stockIn, open, onClose, onS
     }
   }
 
-  const total = quantity * costPrice
+  const total = quantity * dealerPurchasePrice
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose() }}>
@@ -233,7 +241,6 @@ export default function EditStockInModal({ dealerId, stockIn, open, onClose, onS
                   </div>
                 )}
 
-                {/* Product */}
                 <div className="space-y-1.5">
                   <Label className="text-xs font-semibold">Product</Label>
                   <Select value={productId} onValueChange={handleProductChange} disabled={lockProductBranch}>
@@ -251,7 +258,6 @@ export default function EditStockInModal({ dealerId, stockIn, open, onClose, onS
                   </Select>
                 </div>
 
-                {/* Branch */}
                 <div className="space-y-1.5">
                   <Label className="text-xs font-semibold">Branch</Label>
                   <Select value={branchId} onValueChange={setBranchId} disabled={lockProductBranch}>
@@ -271,7 +277,6 @@ export default function EditStockInModal({ dealerId, stockIn, open, onClose, onS
                   )}
                 </div>
 
-                {/* Serials */}
                 {isSerialProduct && productId && branchId && (
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
@@ -340,7 +345,19 @@ export default function EditStockInModal({ dealerId, stockIn, open, onClose, onS
                     )}
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Cost Price</Label>
+                    <Label className="text-xs font-semibold">Low Stock Threshold</Label>
+                    <Input
+                      type="number" min={0}
+                      value={lowStockThreshold}
+                      onChange={(e) => setLowStockThreshold(Number(e.target.value))}
+                      placeholder={String(DEFAULT_LOW_STOCK_THRESHOLD)}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">Company Purchase Price</Label>
                     <div className="relative">
                       <IndianRupee className="absolute left-3 top-1/2 -translate-y-1/2 w-3 h-3 text-muted-foreground" />
                       <Input
@@ -351,11 +368,36 @@ export default function EditStockInModal({ dealerId, stockIn, open, onClose, onS
                       />
                     </div>
                   </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">Purchase Price to Dealer</Label>
+                    <div className="relative">
+                      <IndianRupee className="absolute left-3 top-1/2 -translate-y-1/2 w-3 h-3 text-muted-foreground" />
+                      <Input
+                        type="number" min={0} step="0.01"
+                        value={dealerPurchasePrice}
+                        onChange={(e) => setDealerPurchasePrice(Number(e.target.value))}
+                        className="pl-8"
+                      />
+                    </div>
+                  </div>
                 </div>
 
-                {quantity > 0 && costPrice > 0 && (
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">MRP</Label>
+                  <div className="relative max-w-[200px]">
+                    <IndianRupee className="absolute left-3 top-1/2 -translate-y-1/2 w-3 h-3 text-muted-foreground" />
+                    <Input
+                      type="number" min={0} step="0.01"
+                      value={mrp}
+                      onChange={(e) => setMrp(Number(e.target.value))}
+                      className="pl-8"
+                    />
+                  </div>
+                </div>
+
+                {quantity > 0 && dealerPurchasePrice > 0 && (
                   <div className="flex items-center justify-between px-4 py-3 bg-blue-50 border border-blue-100 rounded-xl">
-                    <span className="text-xs text-blue-500">{quantity} × ₹{costPrice.toLocaleString('en-IN')}</span>
+                    <span className="text-xs text-blue-500">{quantity} × ₹{dealerPurchasePrice.toLocaleString('en-IN')}</span>
                     <span className="text-base font-bold text-blue-700">₹{total.toLocaleString('en-IN')}</span>
                   </div>
                 )}

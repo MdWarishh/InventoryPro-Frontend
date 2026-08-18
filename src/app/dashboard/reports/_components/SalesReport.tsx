@@ -41,12 +41,12 @@ export default function SalesReportView({ isSuperAdmin, branches,globalBranchId 
     }
   }
 
-  const filtered = (data?.items || []).filter(
-    s =>
-      s.product.name.toLowerCase().includes(search.toLowerCase()) ||
-      s.product.sku.toLowerCase().includes(search.toLowerCase()) ||
-      (s.customerName || '').toLowerCase().includes(search.toLowerCase())
-  )
+const filtered = (data?.items || []).filter(
+  s =>
+    (s.product?.name || '').toLowerCase().includes(search.toLowerCase()) ||
+    (s.product?.sku || '').toLowerCase().includes(search.toLowerCase()) ||
+    (s.customerName || '').toLowerCase().includes(search.toLowerCase())
+)
   const totalPages = Math.ceil(filtered.length / PER_PAGE)
   const paginated = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE)
   const maxChart = Math.max(...(data?.chart || []).map(c => c.revenue), 1)
@@ -136,13 +136,14 @@ export default function SalesReportView({ isSuperAdmin, branches,globalBranchId 
           {/* Top Products */}
           {data.items.length > 0 && (() => {
             const productMap: Record<string, { name: string; qty: number; revenue: number }> = {}
-            for (const s of data.items) {
-              if (!productMap[s.product.id]) {
-                productMap[s.product.id] = { name: s.product.name, qty: 0, revenue: 0 }
-              }
-              productMap[s.product.id].qty += s.quantity
-              productMap[s.product.id].revenue += s.sellingPrice * s.quantity
-            }
+           for (const s of data.items) {
+  const key = s.product?.id || 'unknown'
+  if (!productMap[key]) {
+    productMap[key] = { name: s.product?.name || 'Deleted product', qty: 0, revenue: 0 }
+  }
+  productMap[key].qty += s.quantity
+  productMap[key].revenue += s.sellingPrice * s.quantity
+}
             const top = Object.values(productMap).sort((a, b) => b.revenue - a.revenue).slice(0, 5)
             return (
               <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 overflow-hidden">
@@ -204,17 +205,18 @@ export default function SalesReportView({ isSuperAdmin, branches,globalBranchId 
                       <td className="px-5 py-3.5 text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">
                         {new Date(s.date).toLocaleDateString('en-IN')}
                       </td>
-                      <td className="px-5 py-3.5">
-                        <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{s.product.name}</p>
-                        {s.product.category && (
-                          <p className="text-xs text-gray-400 dark:text-gray-500">{s.product.category.name}</p>
-                        )}
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <span className="inline-flex items-center px-2 py-0.5 text-xs font-mono font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 rounded">
-                          {s.product.sku}
-                        </span>
-                      </td>
+                    <td className="px-5 py-3.5">
+  <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{s.product?.name || 'Deleted product'}</p>
+  {s.product?.category && (
+    <p className="text-xs text-gray-400 dark:text-gray-500">{s.product.category.name}</p>
+  )}
+</td>
+<td className="px-5 py-3.5">
+  <span className="inline-flex items-center px-2 py-0.5 text-xs font-mono font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 rounded">
+    {s.product?.sku || '—'}
+  </span>
+</td>
+<td className="px-5 py-3.5 text-sm text-gray-600 dark:text-gray-400">{s.branch?.name || '—'}</td>
                       <td className="px-5 py-3.5 text-sm text-gray-600 dark:text-gray-400">{s.branch.name}</td>
                       <td className="px-5 py-3.5 text-sm text-gray-900 dark:text-gray-100 text-right">{s.quantity}</td>
                       <td className="px-5 py-3.5 text-sm text-gray-600 dark:text-gray-400 text-right">{fmt(s.sellingPrice)}</td>

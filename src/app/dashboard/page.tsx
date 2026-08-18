@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   Package, AlertTriangle, TrendingUp, Users,
@@ -108,6 +108,17 @@ export default function DashboardPage() {
   const { user } = useAuth()
   const { branchId: globalBranchId } = useBranchFilter()
 
+const [salesStartDate, setSalesStartDate] = useState(() => {
+  const d = new Date()
+  return new Date(d.getFullYear(), d.getMonth(), 1).toISOString().split('T')[0]
+})
+const [salesEndDate, setSalesEndDate] = useState(() => new Date().toISOString().split('T')[0])
+
+const resetToCurrentMonth = () => {
+  const d = new Date()
+  setSalesStartDate(new Date(d.getFullYear(), d.getMonth(), 1).toISOString().split('T')[0])
+  setSalesEndDate(new Date().toISOString().split('T')[0])
+}
   const {
     data: stats,
     isLoading: statsLoading,
@@ -119,15 +130,13 @@ export default function DashboardPage() {
     staleTime: 2 * 60 * 1000,
   })
 
-  const { data: salesReport, isLoading: salesLoading } = useQuery({
-    queryKey: ['dashboard-sales-chart', globalBranchId],
-    queryFn: () => {
-      const endDate   = new Date().toISOString().split('T')[0]
-      const startDate = new Date(Date.now() - 30 * 86400000).toISOString().split('T')[0]
-      return reportsService.getSales({ startDate, endDate, groupBy: 'day', branchId: globalBranchId || undefined })
-    },
-    staleTime: 5 * 60 * 1000,
-  })
+const { data: salesReport, isLoading: salesLoading } = useQuery({
+  queryKey: ['dashboard-sales-chart', globalBranchId, salesStartDate, salesEndDate],
+  queryFn: () => reportsService.getSales({
+    startDate: salesStartDate, endDate: salesEndDate, groupBy: 'day', branchId: globalBranchId || undefined,
+  }),
+  staleTime: 5 * 60 * 1000,
+})
 
   const { data: categories, isLoading: catsLoading } = useQuery({
     queryKey: ['categories-dashboard'],
@@ -159,14 +168,29 @@ export default function DashboardPage() {
     [salesReport]
   )
 
-const pieData = useMemo(() =>
-  (categories ?? []).map((cat: any, i) => ({
-    name: cat.name,
-    value: cat._count?.products ?? 0,
-    count: cat._count?.products ?? 0,
-    color: cat.color || PIE_COLORS[i % PIE_COLORS.length],
-  })),
-  [categories]
+const categoryStockData = useMemo(() => {
+  const products = allProducts?.products ?? []
+  const map: Record<string, { name: string; value: number; color: string }> = {}
+  let colorIdx = 0
+  products.forEach((p: any) => {
+    const catName = p.category?.name || 'Uncategorized'
+    if (!map[catName]) {
+      map[catName] = {
+        name: catName,
+        value: 0,
+        color: p.category?.color || PIE_COLORS[colorIdx % PIE_COLORS.length],
+      }
+      colorIdx++
+    }
+    const stock = (p.productStocks ?? []).reduce((s: number, ps: any) => s + (ps.currentStock ?? 0), 0)
+    map[catName].value += stock
+  })
+  return Object.values(map)
+}, [allProducts])
+
+const totalCategoryUnits = useMemo(
+  () => categoryStockData.reduce((s, c) => s + c.value, 0),
+  [categoryStockData]
 )
 
   const recentActivity = useMemo(() => {
@@ -250,7 +274,7 @@ const pieData = useMemo(() =>
         <StatCard
           title="Total Products"
           value={stats?.totalProducts ?? 0}
-          sub={`${(stats?.totalStock ?? 0).toLocaleString('en-IN')} units in stock`}
+          sub={`${(stats?.totalStock ?? 0).toLocaleString('en-IN')} units`}
           icon={<Package className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />}
           iconBg="bg-indigo-100 dark:bg-indigo-950/40"
           accent="border-l-indigo-400"
@@ -265,10 +289,10 @@ const pieData = useMemo(() =>
           accent="border-l-amber-400"
           loading={statsLoading}
         />
-      <StatCard
-  title="Sales This Month"
-  value={`${stats?.monthSales?.count ?? 0}`}
-  sub="invoices raised this month"
+  <StatCard
+  title="Total Revenue (This Month)"
+  value={fmtFull(stats?.monthSales?.amount ?? 0)}
+  sub={`${stats?.monthSales?.count ?? 0} invoices this month`}
   icon={<TrendingUp className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />}
   iconBg="bg-emerald-100 dark:bg-emerald-950/40"
   accent="border-l-emerald-400"
@@ -292,7 +316,7 @@ const pieData = useMemo(() =>
     {
       label: "Today's Revenue",
       value: fmtFull(stats?.todaySales?.amount ?? 0),
-      sub: `${stats?.todaySales?.count ?? 0} orders today`,
+      sub: `${stats?.todaySales?.count ?? 0} sales today`,
       iconBg: 'bg-indigo-100 dark:bg-indigo-950/40',
       icon: <TrendingUp className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />,
       valueColor: 'text-indigo-600 dark:text-indigo-400',
@@ -307,23 +331,25 @@ const pieData = useMemo(() =>
         : <ArrowDownRight className="w-3.5 h-3.5 text-destructive" />,
       valueColor: (stats?.totalProfit ?? 0) >= 0 ? 'text-sky-600 dark:text-sky-400' : 'text-destructive',
     },
+ {
+  label: 'This Month Profit',
+  value: fmtFull(stats?.monthProfit ?? 0),
+  sub: `Expense: ${fmtFull(stats?.monthExpense ?? 0)}`,
+  iconBg: (stats?.monthProfit ?? 0) >= 0 ? 'bg-emerald-100 dark:bg-emerald-950/40' : 'bg-destructive/10',
+  icon: (stats?.monthProfit ?? 0) >= 0
+    ? <BarChart2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+    : <ArrowDownRight className="w-3.5 h-3.5 text-destructive" />,
+  valueColor: (stats?.monthProfit ?? 0) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive',
+},
     {
-      label: 'Month Revenue',
-      value: fmtFull(stats?.monthSales?.amount ?? 0),
-     sub: `${stats?.monthSales?.count ?? 0} invoices this month`,
-      iconBg: 'bg-emerald-100 dark:bg-emerald-950/40',
-      icon: <BarChart2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />,
-      valueColor: 'text-emerald-600 dark:text-emerald-400',
-    },
-    {
-      label: 'Total Stock Value',
-      value: fmtFull(totalStockValue),
-      sub: 'purchase price × stock',
-      iconBg: 'bg-violet-100 dark:bg-violet-950/40',
-      icon: <Boxes className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />,
-      valueColor: 'text-violet-600 dark:text-violet-400',
-      loading: brandsLoading,
-    },
+  label: 'Total Stock Value',
+  value: fmtFull(stats?.totalStockValueMrp ?? 0),
+  sub: 'MRP-based (latest stock-in)',
+  iconBg: 'bg-violet-100 dark:bg-violet-950/40',
+  icon: <Boxes className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />,
+  valueColor: 'text-violet-600 dark:text-violet-400',
+  loading: statsLoading,   // brandsLoading nahi, ab statsLoading hai
+},
   ].map((item) => (
     <Card key={item.label} className="hover:shadow-sm transition-shadow">
       <CardContent className="p-4">
@@ -348,25 +374,39 @@ const pieData = useMemo(() =>
 
         {/* Area Chart — Sales Overview */}
         <Card className="lg:col-span-2">
-          <CardHeader className="pb-3">
-            <div className="flex items-start justify-between">
-              <div>
-                <CardTitle className="text-sm font-bold flex items-center gap-2">
-                  <BarChart2 className="w-4 h-4 text-indigo-400" />
-                  Sales Overview
-                </CardTitle>
-                <CardDescription className="text-xs mt-0.5">Last 30 days revenue trend</CardDescription>
-              </div>
-              <div className="text-right shrink-0">
-                <p className="text-lg font-black text-indigo-600 dark:text-indigo-400 tabular-nums">
-                  {fmtFull(salesReport?.summary?.totalRevenue ?? 0)}
-                </p>
-                <p className="text-[11px] text-muted-foreground">
-                  {salesReport?.summary?.totalTransactions ?? 0} sales
-                </p>
-              </div>
-            </div>
-          </CardHeader>
+  <CardHeader className="pb-3">
+    <div className="flex items-start justify-between flex-wrap gap-2">
+      <div>
+        <CardTitle className="text-sm font-bold flex items-center gap-2">
+          <BarChart2 className="w-4 h-4 text-indigo-400" />
+          Sales Overview
+        </CardTitle>
+        <CardDescription className="text-xs mt-0.5">Revenue trend</CardDescription>
+      </div>
+      <div className="text-right shrink-0">
+        <p className="text-lg font-black text-indigo-600 dark:text-indigo-400 tabular-nums">
+          {fmtFull(salesReport?.summary?.totalRevenue ?? 0)}
+        </p>
+        <p className="text-[11px] text-muted-foreground">
+          {salesReport?.summary?.totalTransactions ?? 0} sales
+        </p>
+      </div>
+    </div>
+    <div className="flex items-center gap-2 mt-2 flex-wrap">
+      <input
+        type="date" value={salesStartDate} onChange={e => setSalesStartDate(e.target.value)}
+        className="h-7 text-xs px-2 rounded-md border border-border bg-background"
+      />
+      <span className="text-xs text-muted-foreground">to</span>
+      <input
+        type="date" value={salesEndDate} onChange={e => setSalesEndDate(e.target.value)}
+        className="h-7 text-xs px-2 rounded-md border border-border bg-background"
+      />
+      <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={resetToCurrentMonth}>
+        This month
+      </Button>
+    </div>
+  </CardHeader>
           <CardContent className="pt-0">
             {salesLoading ? (
               <Skeleton className="h-48 w-full rounded-xl" />
@@ -413,56 +453,60 @@ const pieData = useMemo(() =>
         </Card>
 
         {/* Pie Chart — Category Breakdown */}
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-bold">Category Breakdown</CardTitle>
-            <CardDescription className="text-xs">Products by category</CardDescription>
-          </CardHeader>
-          <CardContent className="pt-0">
-            {catsLoading ? (
-              <div className="flex justify-center items-center h-36">
-                <Skeleton className="w-32 h-32 rounded-full" />
-              </div>
-            ) : pieData.length === 0 ? (
-              <div className="h-36 flex items-center justify-center text-muted-foreground text-sm">
-                No categories
-              </div>
-            ) : (
-              <ResponsiveContainer width="100%" height={150}>
-                <PieChart>
-                  <Pie
-                    data={pieData}
-                    cx="50%" cy="50%"
-                    innerRadius={38} outerRadius={65}
-                    paddingAngle={3}
-                    dataKey="value"
-                  >
-                    {pieData.map((entry, i) => (
-                      <Cell key={i} fill={entry.color} stroke="hsl(var(--background))" strokeWidth={2} />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    contentStyle={{
-                      borderRadius: 8, border: '1px solid hsl(var(--border))',
-                      background: 'hsl(var(--background))', fontSize: 12,
-                    }}
-                    formatter={(_v, name) => [name, '']}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-            )}
-            {/* Legend */}
-<div className="mt-2 space-y-1.5 max-h-28 overflow-y-auto pr-1">
-  {pieData.map((cat, i) => (
-    <div key={i} className="flex items-center gap-2 text-xs">
-      <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: cat.color }} />
-      <span className="text-muted-foreground truncate flex-1">{cat.name}</span>
-      <span className="text-foreground font-semibold tabular-nums shrink-0">{cat.count}</span>
-    </div>
+    <Card>
+  <CardHeader className="pb-2">
+    <CardTitle className="text-sm font-bold">Category Breakdown</CardTitle>
+    <CardDescription className="text-xs">Products by category</CardDescription>
+  </CardHeader>
+  <CardContent className="pt-0">
+   {brandsLoading ? (
+  <div className="flex justify-center items-center h-36">
+    <Skeleton className="w-32 h-32 rounded-full" />
+  </div>
+) : categoryStockData.length === 0 ? (   
+      <div className="h-36 flex items-center justify-center text-muted-foreground text-sm">
+        No categories
+      </div>
+    ) : (
+      <div className="relative">
+        <ResponsiveContainer width="100%" height={150}>
+          <PieChart>
+           <Pie data={categoryStockData} cx="50%" cy="50%" innerRadius={38} outerRadius={65} paddingAngle={3} dataKey="value">
+  {categoryStockData.map((entry, i) => (
+    <Cell key={i} fill={entry.color} stroke="hsl(var(--background))" strokeWidth={2} />
   ))}
-</div>
-          </CardContent>
-        </Card>
+</Pie>
+            <Tooltip
+              contentStyle={{ borderRadius: 8, border: '1px solid hsl(var(--border))', background: 'hsl(var(--background))', fontSize: 12 }}
+              formatter={(v: number, name) => [
+                `${v} (${totalCategoryUnits > 0 ? Math.round((v / totalCategoryUnits) * 100) : 0}%)`,
+                name,
+              ]}
+            />
+          </PieChart>
+        </ResponsiveContainer>
+        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none pb-6">
+        <p className="text-lg font-black text-foreground tabular-nums">{totalCategoryUnits}</p>
+<p className="text-[9px] text-muted-foreground uppercase tracking-wide">Units in Stock</p>
+        </div>
+      </div>
+    )}
+
+    {/* Legend — percentage-based */}
+    <div className="mt-2 space-y-1.5 max-h-28 overflow-y-auto pr-1">
+      {categoryStockData.map((cat, i) => {
+        const pct = totalCategoryUnits > 0 ? Math.round((cat.value / totalCategoryUnits) * 100) : 0
+        return (
+          <div key={i} className="flex items-center gap-2 text-xs">
+            <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: cat.color }} />
+            <span className="text-muted-foreground truncate flex-1">{cat.name}</span>
+            <span className="text-foreground font-semibold tabular-nums shrink-0">{pct}%</span>
+          </div>
+        )
+      })}
+    </div>
+  </CardContent>
+</Card>
       </div>
 
       {/* ── Bottom Row: Low Stock + Recent Activity ── */}

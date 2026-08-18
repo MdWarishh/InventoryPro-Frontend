@@ -198,22 +198,22 @@ function RecentTable({
             <span className="text-right">Qty</span>
             <span className="text-right">Date</span>
           </div>
-          {items.map(item => (
-            <div key={item.id} className="grid grid-cols-[1fr_auto_auto_auto] gap-4 px-5 py-3 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
-              <div>
-                <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">{item.product.name}</p>
-                <p className="text-xs text-gray-400 dark:text-gray-500">{item.product.sku}</p>
-              </div>
-              <span className="text-xs text-gray-500 dark:text-gray-400 self-center">{item.branch.name}</span>
-              <span className={`text-sm font-semibold self-center text-right
-                ${type === 'in' ? 'text-green-600 dark:text-green-400' : 'text-red-500 dark:text-red-400'}`}>
-                {type === 'in' ? '+' : '-'}{item.quantity}
-              </span>
-              <span className="text-xs text-gray-400 dark:text-gray-500 self-center text-right">
-                {new Date(item.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}
-              </span>
-            </div>
-          ))}
+        {items.map(item => (
+  <div key={item.id} className="grid grid-cols-[1fr_auto_auto_auto] gap-4 px-5 py-3 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
+    <div>
+      <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">{item.product?.name ?? 'Deleted product'}</p>
+      <p className="text-xs text-gray-400 dark:text-gray-500">{item.product?.sku ?? '—'}</p>
+    </div>
+    <span className="text-xs text-gray-500 dark:text-gray-400 self-center">{item.branch?.name ?? '—'}</span>
+    <span className={`text-sm font-semibold self-center text-right
+      ${type === 'in' ? 'text-green-600 dark:text-green-400' : 'text-red-500 dark:text-red-400'}`}>
+      {type === 'in' ? '+' : '-'}{item.quantity}
+    </span>
+    <span className="text-xs text-gray-400 dark:text-gray-500 self-center text-right">
+      {new Date(item.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}
+    </span>
+  </div>
+))}
         </div>
       )}
     </div>

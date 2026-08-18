@@ -147,12 +147,12 @@ export default function DealersPage() {
           </div>
         )}
 
-        {/* ── Overview Stats — 5 widgets ── */}
+      {/* ── Overview Stats — 5 widgets ── */}
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
           {[
             {
-              label: 'Total Wholesale Revenue',
-              sub: 'This Year',
+              label: 'Total Wholesale',
+              sub: 'All Time',
               value: fmtFull(stats?.totalWholesaleRevenue ?? 0),
               icon: IndianRupee,
               iconBg: 'bg-indigo-100 dark:bg-indigo-950/40',
@@ -161,7 +161,7 @@ export default function DealersPage() {
             {
               label: 'Total Sale',
               sub: 'This Month',
-              value: (stats?.totalSaleCount ?? 0).toLocaleString('en-IN'),
+              value: fmtFull(stats?.totalSaleThisMonth ?? 0),   // ✅ amount, not count
               icon: TrendingUp,
               iconBg: 'bg-emerald-100 dark:bg-emerald-950/40',
               color: 'text-emerald-600 dark:text-emerald-400',
@@ -171,8 +171,8 @@ export default function DealersPage() {
               sub: 'All Time',
               value: fmtFull(stats?.allProfit ?? 0),
               icon: Wallet,
-              iconBg: (stats?.allProfit ?? 0) >= 0 ? 'bg-sky-100 dark:bg-sky-950/40' : 'bg-destructive/10',
-              color: (stats?.allProfit ?? 0) >= 0 ? 'text-sky-600 dark:text-sky-400' : 'text-destructive',
+              iconBg: 'bg-sky-100 dark:bg-sky-950/40',           // ✅ backend already clamps 0, never negative
+              color: 'text-sky-600 dark:text-sky-400',
             },
             {
               label: 'Products in Hand',

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
-import { Package, AlertCircle, Loader2, IndianRupee, Hash, BarChart3, Pencil, Trash2 } from 'lucide-react'
+import { Package, AlertCircle, IndianRupee, TrendingUp, BarChart3, Pencil, Trash2 } from 'lucide-react'
 import { dealersService } from '@/services/dealers.service'
 import type { StockInEntry } from '@/types/dealers.types'
 import { Badge } from '@/components/ui/badge'
@@ -23,17 +23,20 @@ import {
 } from '@/components/ui/alert-dialog'
 import { toast } from 'sonner'
 import EditStockInModal from './EditStockInModal'
+import EditHistoricalStockModal from './EditHistoricalStockModal'
 
 interface Props { dealerId: string }
 
 export default function PurchaseHistoryTab({ dealerId }: Props) {
   const [history, setHistory] = useState<StockInEntry[]>([])
-  const [totalAmount, setTotalAmount] = useState(0)
-  const [totalQty, setTotalQty] = useState(0)
+  const [totalStockValue, setTotalStockValue] = useState(0)      // ✅ renamed — MRP-based, all-time
+  const [totalSaleThisMonth, setTotalSaleThisMonth] = useState(0) // ✅ new
+  const [unitsGivenThisMonth, setUnitsGivenThisMonth] = useState(0) // ✅ new
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   const [editTarget, setEditTarget] = useState<StockInEntry | null>(null)
+  const [editHistoricalTarget, setEditHistoricalTarget] = useState<StockInEntry | null>(null) 
   const [deleteTarget, setDeleteTarget] = useState<StockInEntry | null>(null)
   const [deleting, setDeleting] = useState(false)
 
@@ -43,8 +46,9 @@ export default function PurchaseHistoryTab({ dealerId }: Props) {
       setError(null)
       const res = await dealersService.getStockInHistory(dealerId)
       setHistory(res.data.history)
-      setTotalAmount(res.data.totalAmount)
-      setTotalQty(res.data.totalQuantity)
+      setTotalStockValue(res.data.totalStockValue)
+      setTotalSaleThisMonth(res.data.totalSaleThisMonth)
+      setUnitsGivenThisMonth(res.data.unitsGivenThisMonth)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load')
     } finally {
@@ -70,25 +74,34 @@ export default function PurchaseHistoryTab({ dealerId }: Props) {
       qty: item.quantity,
     }))
 
-  const handleDeleteConfirm = async () => {
-    if (!deleteTarget) return
-    setDeleting(true)
-    try {
+const handleDeleteConfirm = async () => {
+  if (!deleteTarget) return
+  setDeleting(true)
+  try {
+    if (deleteTarget.isHistorical) {
+      await dealersService.deleteHistoricalStock(dealerId, deleteTarget.id)
+    } else {
       await dealersService.deleteStockIn(dealerId, deleteTarget.id)
-      toast.success('Stock-in record deleted. Stock returned to branch.')
-      setDeleteTarget(null)
-      load()
-    } catch (e: any) {
-      toast.error(e?.response?.data?.message || 'Failed to delete record.')
-    } finally {
-      setDeleting(false)
     }
+    toast.success('Record deleted.')
+    setDeleteTarget(null)
+    load()
+  } catch (e: any) {
+    toast.error(e?.response?.data?.message || 'Failed to delete record.')
+  } finally {
+    setDeleting(false)
   }
+}
 
   const handleEditSuccess = () => {
     setEditTarget(null)
     load()
   }
+
+  const handleEditHistoricalSuccess = () => {
+  setEditHistoricalTarget(null)
+  load()
+}
 
   if (loading) {
     return (
@@ -114,14 +127,15 @@ export default function PurchaseHistoryTab({ dealerId }: Props) {
   return (
     <div className="space-y-5">
 
-      {/* ── Summary Cards ── */}
+      {/* ── Summary Cards — Total Stock Value / Total Sale this month / Units Given this month ── */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card className="border-blue-100 bg-blue-50/50 dark:bg-blue-950/20 dark:border-blue-900">
           <CardContent className="pt-5">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium mb-1">Total Value</p>
-                <p className="text-2xl font-bold text-blue-600 dark:text-blue-400 tabular-nums">{fmt(totalAmount)}</p>
+                <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium mb-1">Total Stock Value</p>
+                <p className="text-2xl font-bold text-blue-600 dark:text-blue-400 tabular-nums">{fmt(totalStockValue)}</p>
+                <p className="text-[10px] text-muted-foreground mt-0.5">MRP · All time</p>
               </div>
               <div className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-900/40 flex items-center justify-center shrink-0">
                 <IndianRupee className="w-5 h-5 text-blue-600 dark:text-blue-400" />
@@ -134,11 +148,12 @@ export default function PurchaseHistoryTab({ dealerId }: Props) {
           <CardContent className="pt-5">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium mb-1">Transactions</p>
-                <p className="text-2xl font-bold text-violet-600 dark:text-violet-400 tabular-nums">{history.length}</p>
+                <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium mb-1">Total Sale</p>
+                <p className="text-2xl font-bold text-violet-600 dark:text-violet-400 tabular-nums">{fmt(totalSaleThisMonth)}</p>
+                <p className="text-[10px] text-muted-foreground mt-0.5">This month · Sales price</p>
               </div>
               <div className="w-10 h-10 rounded-xl bg-violet-100 dark:bg-violet-900/40 flex items-center justify-center shrink-0">
-                <Hash className="w-5 h-5 text-violet-600 dark:text-violet-400" />
+                <TrendingUp className="w-5 h-5 text-violet-600 dark:text-violet-400" />
               </div>
             </div>
           </CardContent>
@@ -149,7 +164,8 @@ export default function PurchaseHistoryTab({ dealerId }: Props) {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium mb-1">Units Given</p>
-                <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">{totalQty}</p>
+                <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">{unitsGivenThisMonth}</p>
+                <p className="text-[10px] text-muted-foreground mt-0.5">This month</p>
               </div>
               <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 flex items-center justify-center shrink-0">
                 <Package className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
@@ -216,7 +232,6 @@ export default function PurchaseHistoryTab({ dealerId }: Props) {
                       <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground text-right">Qty</TableHead>
                       <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground text-right">Cost</TableHead>
                       <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground text-right">Total</TableHead>
-                      <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Ref</TableHead>
                       <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground w-20">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -226,27 +241,30 @@ export default function PurchaseHistoryTab({ dealerId }: Props) {
                         <TableCell className="text-sm tabular-nums text-muted-foreground">{fmtDate(item.date)}</TableCell>
                         <TableCell>
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-semibold text-sm text-foreground">{item.product.name}</span>
-                            {item.product.sku && (
-                              <Badge variant="outline" className="font-mono text-[10px] px-1.5 py-0 h-4">
-                                {item.product.sku}
-                              </Badge>
-                            )}
+                         <span className="font-semibold text-sm text-foreground">{item.product?.name ?? '—'}</span>
+{item.product?.sku && (
+  <Badge variant="outline" className="font-mono text-[10px] px-1.5 py-0 h-4">
+    {item.product.sku}
+  </Badge>
+)}
                           </div>
                         </TableCell>
-                        <TableCell className="text-sm text-muted-foreground">{item.branch.name}</TableCell>
+                    <TableCell className="text-sm text-muted-foreground">
+  {item.branch?.name ?? (
+    <span className="italic text-indigo-500 dark:text-indigo-400">Historical</span>
+  )}
+</TableCell>
                         <TableCell className="text-right tabular-nums text-sm">{item.quantity}</TableCell>
                         <TableCell className="text-right tabular-nums text-sm text-muted-foreground">{fmt(item.purchasePrice)}</TableCell>
                         <TableCell className="text-right tabular-nums text-sm font-semibold text-blue-600 dark:text-blue-400">
                           {fmt(item.purchasePrice * item.quantity)}
                         </TableCell>
-                        <TableCell className="text-xs text-muted-foreground font-mono">{item.referenceNo || '—'}</TableCell>
                         <TableCell>
                           <div className="flex items-center gap-1">
                             <Button
                               variant="ghost" size="icon"
                               className="h-7 w-7 text-muted-foreground hover:text-foreground"
-                              onClick={() => setEditTarget(item)}
+                            onClick={() => item.isHistorical ? setEditHistoricalTarget(item) : setEditTarget(item)}
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </Button>
@@ -269,7 +287,6 @@ export default function PurchaseHistoryTab({ dealerId }: Props) {
         </>
       )}
 
-      {/* ── Edit Modal ── */}
       {editTarget && (
         <EditStockInModal
           dealerId={dealerId}
@@ -280,17 +297,28 @@ export default function PurchaseHistoryTab({ dealerId }: Props) {
         />
       )}
 
-      {/* ── Delete Confirm ── */}
+      {editHistoricalTarget && (
+  <EditHistoricalStockModal
+    dealerId={dealerId}
+    record={editHistoricalTarget}
+    open={!!editHistoricalTarget}
+    onClose={() => setEditHistoricalTarget(null)}
+    onSuccess={handleEditHistoricalSuccess}
+  />
+)}
+
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete Stock-In Record?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will delete the record for{' '}
-              <span className="font-medium text-foreground">{deleteTarget?.product.name}</span>{' '}
-              (qty: {deleteTarget?.quantity}) and return the stock back to your branch inventory.
-              This action cannot be undone.
-            </AlertDialogDescription>
+          <AlertDialogDescription>
+  This will delete the record for{' '}
+  <span className="font-medium text-foreground">{deleteTarget?.product?.name ?? '—'}</span>{' '}
+  (qty: {deleteTarget?.quantity}){deleteTarget?.isHistorical
+    ? '.'
+    : ' and return the stock back to your branch inventory.'}
+  {' '}This action cannot be undone.
+</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>

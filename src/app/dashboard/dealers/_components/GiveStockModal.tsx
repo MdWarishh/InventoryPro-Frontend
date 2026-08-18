@@ -1,9 +1,10 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import {
   Package, AlertCircle, Loader2, ArrowRight,
   Warehouse, Tag, Hash, CalendarDays, FileText, IndianRupee,
+  Search, X, Plus,
 } from 'lucide-react'
 import { productsService, branchesService } from '@/services/dealers.service'
 import { serialService } from '@/services/serial.service'
@@ -26,10 +27,11 @@ interface ProductOption {
   id: string
   name: string
   sku: string
-   purchasePrice?: number
+  purchasePrice?: number
   sellingPrice: number
+  mrp?: number       
   hasSerialNumbers?: boolean
-  currentStock?: number  
+  currentStock?: number
 }
 
 interface Props {
@@ -39,8 +41,19 @@ interface Props {
   dealerName: string
 }
 
+const DEFAULT_LOW_STOCK_THRESHOLD = 10
+
 const EMPTY = {
-  productId: '', branchId: '', quantity: 1, costPrice: 0, date: '', referenceNo: '', notes: '',
+  productId: '',
+  branchId: '',
+  quantity: 1,
+  costPrice: 0,             // Company Purchase Price
+  dealerPurchasePrice: 0,   // ✅ NEW — Purchase Price to Dealer
+  mrp: 0,                   // ✅ NEW — replaces "price given to dealer"
+  lowStockThreshold: DEFAULT_LOW_STOCK_THRESHOLD, // ✅ NEW
+  date: '',
+  referenceNo: '',
+  notes: '',
 }
 
 export default function GiveStockModal({ open, onClose, onSubmit, dealerName }: Props) {
@@ -53,6 +66,11 @@ export default function GiveStockModal({ open, onClose, onSubmit, dealerName }: 
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  // ✅ Searchable product dropdown state
+  const [productQuery, setProductQuery] = useState('')
+  const [showProductDropdown, setShowProductDropdown] = useState(false)
+  const productDropdownRef = useRef<HTMLDivElement>(null)
+
   // Serial number state
   const [availableSerials, setAvailableSerials] = useState<{ id: string; serialNumber: string }[]>([])
   const [selectedSerialIds, setSelectedSerialIds] = useState<string[]>([])
@@ -60,6 +78,13 @@ export default function GiveStockModal({ open, onClose, onSubmit, dealerName }: 
 
   const selectedProduct = products.find((p) => p.id === form.productId)
   const isSerialProduct = selectedProduct?.hasSerialNumbers ?? false
+
+  const filteredProducts = productQuery.trim().length === 0
+    ? products
+    : products.filter((p) =>
+        p.name.toLowerCase().includes(productQuery.toLowerCase()) ||
+        p.sku.toLowerCase().includes(productQuery.toLowerCase())
+      )
 
   // Load products + branches on open
   useEffect(() => {
@@ -69,6 +94,8 @@ export default function GiveStockModal({ open, onClose, onSubmit, dealerName }: 
     setBranchStock(null)
     setAvailableSerials([])
     setSelectedSerialIds([])
+    setProductQuery('')
+    setShowProductDropdown(false)
 
     const load = async () => {
       setLoadingDropdowns(true)
@@ -84,6 +111,17 @@ export default function GiveStockModal({ open, onClose, onSubmit, dealerName }: 
     }
     load()
   }, [open])
+
+  // Close product dropdown on outside click
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (productDropdownRef.current && !productDropdownRef.current.contains(e.target as Node)) {
+        setShowProductDropdown(false)
+      }
+    }
+    document.addEventListener('mousedown', handler)
+    return () => document.removeEventListener('mousedown', handler)
+  }, [])
 
   // Fetch branch stock when product + branch selected
   useEffect(() => {
@@ -133,8 +171,20 @@ export default function GiveStockModal({ open, onClose, onSubmit, dealerName }: 
 
   const handleProductChange = (productId: string) => {
     const product = products.find((p) => p.id === productId)
-    setForm((f) => ({ ...f, productId, costPrice: product?.purchasePrice ?? 0 }))
+    setForm((f) => ({
+      ...f,
+      productId,
+      costPrice: product?.purchasePrice ?? 0,  
+      mrp: product?.mrp ?? 0,      
+    }))
     setSelectedSerialIds([])
+    setProductQuery(product?.name ?? '')
+    setShowProductDropdown(false)
+  }
+
+  const clearProduct = () => {
+    setForm((f) => ({ ...f, productId: '', costPrice: 0, mrp: 0 }))
+    setProductQuery('')
   }
 
   const toggleSerial = (id: string) => {
@@ -170,7 +220,8 @@ export default function GiveStockModal({ open, onClose, onSubmit, dealerName }: 
     }
   }
 
-  const total = form.quantity * form.costPrice
+  // ✅ Total is calculated on Purchase Price to Dealer (what the dealer owes)
+  const total = form.quantity * form.dealerPurchasePrice
   const stockStatus =
     branchStock === null ? null
     : branchStock === 0 ? 'empty'
@@ -211,39 +262,72 @@ export default function GiveStockModal({ open, onClose, onSubmit, dealerName }: 
               <>
                 <SectionLabel>Stock Details</SectionLabel>
 
-                {/* Product */}
+                {/* ✅ Product — searchable dropdown */}
                 <div className="space-y-1.5">
                   <Label className="text-xs font-semibold">
                     Product <span className="text-destructive">*</span>
                   </Label>
-                  <Select value={form.productId} onValueChange={handleProductChange}>
-                    <SelectTrigger className="h-10 text-sm">
-                      <SelectValue placeholder="Select a product…" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {products.map((p) => (
-                        <SelectItem key={p.id} value={p.id}>
-                          <span className="font-medium">{p.name}</span>
-                          <span className="text-muted-foreground ml-2 text-xs">{p.sku}</span>
-                          {p.hasSerialNumbers && (
-                            <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded-full bg-violet-50 text-violet-500 font-semibold border border-violet-100">S/N</span>
+
+                  {selectedProduct ? (
+                    <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-blue-50 border border-blue-200 dark:bg-blue-950/20 dark:border-blue-800">
+                      <Package className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                      <span className="text-sm font-medium text-foreground flex-1 truncate">{selectedProduct.name}</span>
+                      <Badge variant="outline" className="font-mono text-[10px] px-1.5 py-0 h-4 shrink-0">{selectedProduct.sku}</Badge>
+                      {selectedProduct.hasSerialNumbers && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-violet-50 text-violet-500 font-semibold border border-violet-100 shrink-0">S/N</span>
+                      )}
+                      <button type="button" onClick={clearProduct} className="text-muted-foreground hover:text-foreground transition-colors ml-1 shrink-0">
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="relative" ref={productDropdownRef}>
+                      <div className="relative">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+                        <Input
+                          value={productQuery}
+                          onChange={(e) => { setProductQuery(e.target.value); setShowProductDropdown(true) }}
+                          onFocus={() => setShowProductDropdown(true)}
+                          placeholder="Search product by name or SKU…"
+                          className="pl-9 h-10 text-sm"
+                        />
+                      </div>
+
+                      {showProductDropdown && (
+                        <div className="absolute z-50 top-full left-0 right-0 mt-1 rounded-lg border bg-popover shadow-md overflow-hidden">
+                          {filteredProducts.length === 0 ? (
+                            <div className="px-3 py-4 text-center text-xs text-muted-foreground">No products found</div>
+                          ) : (
+                            <div className="max-h-52 overflow-y-auto">
+                              {filteredProducts.map((p) => (
+                                <button
+                                  key={p.id}
+                                  type="button"
+                                  onClick={() => handleProductChange(p.id)}
+                                  className="w-full flex items-center gap-2.5 px-3 py-2.5 text-left hover:bg-muted/60 transition-colors"
+                                >
+                                  <Package className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                                  <span className="text-sm font-medium flex-1 truncate">{p.name}</span>
+                                  <Badge variant="outline" className="font-mono text-[10px] px-1.5 py-0 h-4 shrink-0">{p.sku}</Badge>
+                                  {p.hasSerialNumbers && (
+                                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-violet-50 text-violet-500 font-semibold border border-violet-100 shrink-0">S/N</span>
+                                  )}
+                                </button>
+                              ))}
+                            </div>
                           )}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   {selectedProduct && (
                     <div className="flex flex-wrap items-center gap-2 px-3 py-2 bg-muted/50 border rounded-lg text-xs">
-                      <Badge variant="outline" className="font-mono text-[10px] px-1.5 h-4">
-                        {selectedProduct.sku}
-                      </Badge>
-                      <span className="w-px h-3 bg-border" />
                       <span className="flex items-center gap-1 text-muted-foreground">
                         <Tag className="w-2.5 h-2.5" />
-                        MRP ₹{selectedProduct.sellingPrice.toLocaleString('en-IN')}
+                      MRP ₹{(selectedProduct.mrp ?? 0).toLocaleString('en-IN')}
                       </span>
-                     <span className="text-muted-foreground">· Cost ₹{(selectedProduct.purchasePrice ?? 0).toLocaleString('en-IN')}</span>
+                      <span className="text-muted-foreground">· Company Purchase ₹{(selectedProduct.purchasePrice ?? 0).toLocaleString('en-IN')}</span>
                     </div>
                   )}
                 </div>
@@ -374,7 +458,21 @@ export default function GiveStockModal({ open, onClose, onSubmit, dealerName }: 
 
                   <div className="space-y-1.5">
                     <Label className="text-xs font-semibold">
-                      Cost Price <span className="text-destructive">*</span>
+                      Low Stock Threshold
+                    </Label>
+                    <Input
+                      type="number" min={0}
+                      value={form.lowStockThreshold} onChange={set('lowStockThreshold')}
+                      placeholder={String(DEFAULT_LOW_STOCK_THRESHOLD)}
+                      className="h-10 text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">
+                      Company Purchase Price <span className="text-destructive">*</span>
                     </Label>
                     <div className="relative">
                       <IndianRupee className="absolute left-3 top-1/2 -translate-y-1/2 w-3 h-3 text-muted-foreground" />
@@ -384,20 +482,49 @@ export default function GiveStockModal({ open, onClose, onSubmit, dealerName }: 
                         className="pl-8 h-10 text-sm"
                       />
                     </div>
+                    <p className="text-[11px] text-muted-foreground">Auto-filled from stock-in, editable</p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">
+                      Purchase Price to Dealer <span className="text-destructive">*</span>
+                    </Label>
+                    <div className="relative">
+                      <IndianRupee className="absolute left-3 top-1/2 -translate-y-1/2 w-3 h-3 text-muted-foreground" />
+                      <Input
+                        type="number" min={0} step={0.01}
+                        value={form.dealerPurchasePrice} onChange={set('dealerPurchasePrice')} required
+                        className="pl-8 h-10 text-sm"
+                      />
+                    </div>
                     <p className="text-[11px] text-muted-foreground">Price given to dealer</p>
                   </div>
                 </div>
 
-                {/* Total Preview */}
-                {(isSerialProduct ? selectedSerialIds.length : form.quantity) > 0 && form.costPrice > 0 && (
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">
+                    MRP
+                  </Label>
+                  <div className="relative max-w-[200px]">
+                    <IndianRupee className="absolute left-3 top-1/2 -translate-y-1/2 w-3 h-3 text-muted-foreground" />
+                    <Input
+                      type="number" min={0} step={0.01}
+                      value={form.mrp} onChange={set('mrp')}
+                      className="pl-8 h-10 text-sm"
+                    />
+                  </div>
+                </div>
+
+                {/* Total Preview — based on Purchase Price to Dealer */}
+                {(isSerialProduct ? selectedSerialIds.length : form.quantity) > 0 && form.dealerPurchasePrice > 0 && (
                   <div className="flex items-center justify-between px-4 py-3 bg-blue-50 border border-blue-100 rounded-xl">
                     <span className="text-xs text-blue-500">
-                      {isSerialProduct ? selectedSerialIds.length : form.quantity} × ₹{form.costPrice.toLocaleString('en-IN')}
+                      {isSerialProduct ? selectedSerialIds.length : form.quantity} × ₹{form.dealerPurchasePrice.toLocaleString('en-IN')}
                     </span>
                     <div className="flex items-center gap-2">
                       <ArrowRight className="w-3 h-3 text-blue-400" />
                       <span className="text-base font-bold text-blue-700 tabular-nums">
-                        ₹{((isSerialProduct ? selectedSerialIds.length : form.quantity) * form.costPrice).toLocaleString('en-IN')}
+                        ₹{((isSerialProduct ? selectedSerialIds.length : form.quantity) * form.dealerPurchasePrice).toLocaleString('en-IN')}
                       </span>
                     </div>
                   </div>
@@ -434,7 +561,7 @@ export default function GiveStockModal({ open, onClose, onSubmit, dealerName }: 
           {/* Footer */}
           <DialogFooter className="flex-none px-5 py-4 border-t bg-muted/40 rounded-b-lg sm:justify-between">
             <div className="hidden sm:block">
-              {(isSerialProduct ? selectedSerialIds.length : form.quantity) > 0 && form.costPrice > 0 ? (
+              {(isSerialProduct ? selectedSerialIds.length : form.quantity) > 0 && form.dealerPurchasePrice > 0 ? (
                 <span className="text-xs text-muted-foreground">
                   Total <span className="font-semibold text-foreground tabular-nums">
                     ₹{total.toLocaleString('en-IN')}

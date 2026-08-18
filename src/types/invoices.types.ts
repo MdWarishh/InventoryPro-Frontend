@@ -7,6 +7,8 @@ export interface StockOut {
   quantity: number
   sellingPrice: number
   gstRate?: number   
+   manualSerialNumbers?: string[]                        
+  manualConsumption?: { histId: string; sn: string }[]
   product: {
     name: string
     gstRate?: number

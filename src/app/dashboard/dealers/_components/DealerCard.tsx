@@ -36,8 +36,8 @@ export default function DealerCard({ dealer, onEdit, onDelete }: Props) {
     .join('')
     .toUpperCase()
 
-  const profit = dealer.profit ?? 0
-  const isProfitPositive = profit >= 0
+  // ✅ Backend clamps allTimeProfit to 0 minimum — never negative
+  const profit = dealer.allTimeProfit ?? 0
 
   return (
     <Card
@@ -125,17 +125,17 @@ export default function DealerCard({ dealer, onEdit, onDelete }: Props) {
           )}
         </div>
 
-        {/* ── Stats Chips ── */}
+        {/* ── Stats Chips — Stock In / Sale / Stock Value (MRP) ── */}
         <div className="flex items-center gap-2 flex-wrap">
           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs bg-blue-50 border-blue-100 dark:bg-blue-950/20 dark:border-blue-900">
             <Package className="w-3 h-3 text-blue-500" />
-            <span className="font-semibold tabular-nums text-blue-700 dark:text-blue-400">{dealer._count?.stockIns ?? 0}</span>
+            <span className="font-semibold tabular-nums text-blue-700 dark:text-blue-400">{dealer.stockIn ?? 0}</span>
             <span className="text-blue-500/70">Stock In</span>
           </div>
           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs bg-emerald-50 border-emerald-100 dark:bg-emerald-950/20 dark:border-emerald-900">
             <TrendingUp className="w-3 h-3 text-emerald-500" />
-            <span className="font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">{dealer._count?.stockOuts ?? 0}</span>
-            <span className="text-emerald-500/70">Sales</span>
+            <span className="font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">{dealer.totalSale ?? 0}</span>
+            <span className="text-emerald-500/70">Sale</span>
           </div>
           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs bg-violet-50 border-violet-100 dark:bg-violet-950/20 dark:border-violet-900">
             <IndianRupee className="w-3 h-3 text-violet-500" />
@@ -146,16 +146,12 @@ export default function DealerCard({ dealer, onEdit, onDelete }: Props) {
           </div>
         </div>
 
-        {/* ── All-Time Profit ── */}
-        <div className={`flex items-center justify-between px-3 py-2 rounded-lg border text-xs ${
-          isProfitPositive
-            ? 'bg-sky-50 border-sky-100 dark:bg-sky-950/20 dark:border-sky-900'
-            : 'bg-destructive/10 border-destructive/20'
-        }`}>
-          <span className={`font-medium ${isProfitPositive ? 'text-sky-600 dark:text-sky-400' : 'text-destructive'}`}>
+        {/* ── All-Time Profit — always positive (backend clamped) ── */}
+        <div className="flex items-center justify-between px-3 py-2 rounded-lg border text-xs bg-sky-50 border-sky-100 dark:bg-sky-950/20 dark:border-sky-900">
+          <span className="font-medium text-sky-600 dark:text-sky-400">
             All-Time Profit
           </span>
-          <span className={`font-bold tabular-nums ${isProfitPositive ? 'text-sky-700 dark:text-sky-400' : 'text-destructive'}`}>
+          <span className="font-bold tabular-nums text-sky-700 dark:text-sky-400">
             {fmtINR(profit)}
           </span>
         </div>

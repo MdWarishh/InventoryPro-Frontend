@@ -3,11 +3,13 @@ import type {
   Dealer, StockInEntry, StockOutEntry, StockSummaryItem,
   DealerInvoice, ProductStock, Branch, Pagination,
   CreateDealerPayload, UpdateDealerPayload,
-  CreateDealerStockInPayload, CreateDealerStockOutPayload,
+  CreateDealerStockInPayload, UpdateDealerStockInPayload,
   CreateInvoicePayload, DealerFilters, HistoryFilters,
-  UnbilledStockProduct, UnbilledStockRes, MainInvoicesRes, DealersOverviewStatsRes,
+  UnbilledStockRes, MainInvoicesRes, DealersOverviewStatsRes,
   AddHistoricalStockPayload, DealerHistoricalStock, HistoricalStockRes,
-  AssignedProductsRes,
+  AssignedProductsRes, CreateSalesReturnPayload,
+  DealerGraphRes, DealerSalesStatsRes,
+  UpdateHistoricalStockPayload,
 } from '@/types/dealers.types'
 
 // ─── Query String Helper ──────────────────────────────────────────────────────
@@ -23,26 +25,33 @@ export interface DealersListRes {
   data: Dealer[]
   pagination: Pagination
 }
+
+// ✅ UPDATED — matches getDealerStockInHistory response (Purchase History tab)
 export interface StockInHistoryRes {
   data: {
     history: StockInEntry[]
-    totalAmount: number
+    totalStockValue: number      // renamed from totalAmount — MRP-based, all-time
+    totalSaleThisMonth: number   // ✅ NEW — this month's sales amount
+    unitsGivenThisMonth: number  // ✅ NEW
     totalQuantity: number
     totalTransactions: number
     pagination: Pagination
   }
 }
-export interface StockOutHistoryRes {
+
+// ✅ UPDATED — matches getDealerStockSummary response (Stock Summary section)
+export interface StockSummaryRes {
   data: {
-    history: StockOutEntry[]
-    totalAmount: number
-    totalQuantity: number
-    totalTransactions: number
-    pagination: Pagination
+    summary: StockSummaryItem[]
+    monthlySaleAmount: number    // ✅ NEW — "Monthly Sale"
+    totalSaleThisYear: number    // ✅ NEW — "Total Sale" (subtext: This year)
+    averageOrderValue: number    // ✅ NEW — "Average Order Value"
   }
 }
-export interface StockSummaryRes  { data: { summary: StockSummaryItem[] } }
-export interface InvoicesListRes  { data: { invoices: DealerInvoice[]; totalAmount: number; pagination: Pagination } }
+
+export interface InvoicesListRes { data: { invoices: DealerInvoice[]; totalAmount: number; pagination: Pagination } }
+
+// ✅ NEW — export report response is a raw file blob, handled separately in the service call
 
 // ─── DEALERS ──────────────────────────────────────────────────────────────────
 
@@ -72,10 +81,10 @@ export const dealersService = {
     return data as { data: Dealer; message: string }
   },
 
- delete: async (id: string) => {
-  const { data } = await apiClient.delete(`/dealers/${id}`, { timeout: 60000 })
-  return data as { message: string }
-},
+  delete: async (id: string) => {
+    const { data } = await apiClient.delete(`/dealers/${id}`, { timeout: 60000 })
+    return data as { message: string }
+  },
 
   createStockIn: async (id: string, d: CreateDealerStockInPayload) => {
     const { data } = await apiClient.post(`/dealers/${id}/stock-in`, d)
@@ -92,26 +101,17 @@ export const dealersService = {
     return data as StockSummaryRes
   },
 
-updateStockIn: async (id: string, stockInId: string, d: {
-  productId?: string
-  branchId?: string
-  quantity: number
-  costPrice: number
-  referenceNo?: string
-  notes?: string
-  serialNumberIds?: string[]
-}) => {
-  const { data } = await apiClient.put(`/dealers/${id}/stock-in/${stockInId}`, d)
-  return data as { data: StockInEntry; message: string }
-},
+  // ✅ UPDATED payload type — includes dealerPurchasePrice, mrp, lowStockThreshold
+  updateStockIn: async (id: string, stockInId: string, d: UpdateDealerStockInPayload) => {
+    const { data } = await apiClient.put(`/dealers/${id}/stock-in/${stockInId}`, d)
+    return data as { data: StockInEntry; message: string }
+  },
 
-deleteStockIn: async (id: string, stockInId: string) => {
-  const { data } = await apiClient.delete(`/dealers/${id}/stock-in/${stockInId}`)
-  return data as { message: string }
-},
+  deleteStockIn: async (id: string, stockInId: string) => {
+    const { data } = await apiClient.delete(`/dealers/${id}/stock-in/${stockInId}`)
+    return data as { message: string }
+  },
 
-  // GET /dealers/:id/serials?productId=xxx&branchId=xxx&productName=xxx
-  // Returns serials — TRANSFERRED (real) + DEALER_HISTORICAL (inventory linked) + manual string serials
   getDealerSerials: async (id: string, productId?: string, branchId?: string, productName?: string) => {
     const { data } = await apiClient.get(`/dealers/${id}/serials${qs({ productId, branchId, productName })}`)
     return data as {
@@ -126,17 +126,6 @@ deleteStockIn: async (id: string, stockInId: string) => {
     }
   },
 
-  createStockOut: async (id: string, d: CreateDealerStockOutPayload) => {
-    const { data } = await apiClient.post(`/dealers/${id}/stock-out`, d)
-    return data as { data: StockOutEntry; message: string }
-  },
-
-  getStockOutHistory: async (id: string, f: HistoryFilters = {}) => {
-    const { data } = await apiClient.get(`/dealers/${id}/stock-out${qs(f)}`)
-    return data as StockOutHistoryRes
-  },
-
-  // Old DealerInvoice model (backward compat)
   createInvoice: async (id: string, d: CreateInvoicePayload) => {
     const { data } = await apiClient.post(`/dealers/${id}/invoices`, d)
     return data as { data: DealerInvoice; message: string }
@@ -152,62 +141,72 @@ deleteStockIn: async (id: string, stockInId: string) => {
     return data as { data: DealerInvoice }
   },
 
-  createSalesReturn: async (id: string, d: {
-  productId: string
-  branchId: string
-  quantity: number
-  serialNumberIds?: string[]
-  notes?: string
-  date?: string
-}) => {
-  const { data } = await apiClient.post(`/dealers/${id}/stock-return`, d)
-  return data as { data: { id: string }; message: string }
-},
- 
-  // ── NEW: Unbilled stock for invoice generation ──────────────────────────
-  // GET /dealers/:id/unbilled-stock
-  // Returns dealer info + products grouped with their UNBILLED serials
+  createSalesReturn: async (id: string, d: CreateSalesReturnPayload) => {
+    const { data } = await apiClient.post(`/dealers/${id}/stock-return`, d)
+    return data as { data: { id: string }; message: string }
+  },
+
   getUnbilledStock: async (id: string) => {
     const { data } = await apiClient.get(`/dealers/${id}/unbilled-stock`)
     return data as UnbilledStockRes
   },
 
- getAssignedProducts: async (dealerId: string) => {
-  const { data } = await apiClient.get(`/dealers/${dealerId}/assigned-products`)
-  return data as AssignedProductsRes
-},
+  getAssignedProducts: async (dealerId: string) => {
+    const { data } = await apiClient.get(`/dealers/${dealerId}/assigned-products`)
+    return data as AssignedProductsRes
+  },
 
-  // ── NEW: Main invoices linked to dealer (Invoice model) ─────────────────
-  // GET /dealers/:id/main-invoices
+  // ✅ getMainInvoices already supports startDate/endDate via HistoryFilters — invoice date filter works as-is
   getMainInvoices: async (id: string, f: HistoryFilters = {}) => {
     const { data } = await apiClient.get(`/dealers/${id}/main-invoices${qs(f)}`)
     return data as MainInvoicesRes
   },
 
-  // ── HISTORICAL STOCK ──────────────────────────────────────────────────────
-  // POST /dealers/:id/historical-stock
   addHistoricalStock: async (id: string, d: AddHistoricalStockPayload) => {
     const { data } = await apiClient.post(`/dealers/${id}/historical-stock`, d)
     return data as { data: DealerHistoricalStock; message: string }
   },
 
-  // GET /dealers/:id/historical-stock
   getHistoricalStock: async (id: string, params: { type?: 'IN' | 'OUT'; page?: number; limit?: number } = {}) => {
     const { data } = await apiClient.get(`/dealers/${id}/historical-stock${qs(params)}`)
     return data as HistoricalStockRes
   },
 
-  // DELETE /dealers/:id/historical-stock/:recordId
+  updateHistoricalStock: async (id: string, recordId: string, d: UpdateHistoricalStockPayload) => {
+  const { data } = await apiClient.put(`/dealers/${id}/historical-stock/${recordId}`, d)
+  return data as { data: DealerHistoricalStock; message: string }
+},
+
   deleteHistoricalStock: async (id: string, recordId: string) => {
     const { data } = await apiClient.delete(`/dealers/${id}/historical-stock/${recordId}`)
     return data as { message: string }
+  },
+
+  // ✅ NEW — Dealer Detail page graph (Dealers Summary / Stock Value MRP / Sales Price / Profit)
+  getDealerGraph: async (id: string) => {
+    const { data } = await apiClient.get(`/dealers/${id}/graph`)
+    return data as DealerGraphRes
+  },
+
+  // ✅ NEW — Sales section stats (Total Revenue, AOV, Units Sold — this month)
+  getSalesStats: async (id: string) => {
+    const { data } = await apiClient.get(`/dealers/${id}/sales-stats`)
+    return data as DealerSalesStatsRes
+  },
+
+  // ✅ NEW — Export monthly stock report as Excel (Stock Summary section)
+  // Returns a blob — caller must handle download (create object URL + trigger <a> click)
+  exportStockReport: async (id: string, startDate?: string, endDate?: string) => {
+    const response = await apiClient.get(`/dealers/${id}/export-report${qs({ startDate, endDate })}`, {
+      responseType: 'blob',
+    })
+    return response.data as Blob
   },
 }
 
 // ─── PRODUCTS & BRANCHES (dropdowns ke liye) ─────────────────────────────────
 
 export const productsService = {
-  // Sirf wahi products jinका currentStock > 0 hai — GiveStockModal dropdown ke liye
   getAll: async (params?: { branchId?: string; search?: string }) => {
     const q = params
       ? '?' + new URLSearchParams(
@@ -224,6 +223,7 @@ export const productsService = {
         sku: string
         purchasePrice?: number
         sellingPrice: number
+        mrp?: number                
         hasSerialNumbers?: boolean
         currentStock: number
       }[]

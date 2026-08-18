@@ -28,6 +28,7 @@ export interface Product {
   unit: string
   purchasePrice?: number
   sellingPrice?: number
+    mrp?: number  
   gstRate: number
   hsnCode?: string
   minStockAlert: number
@@ -70,6 +71,7 @@ export interface CreateProductPayload {
   unit?: string
   purchasePrice?: number
   sellingPrice?: number
+   mrp?: number
   gstRate?: number
   hsnCode?: string
   minStockAlert?: number

@@ -1,19 +1,18 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
-import { Package, TrendingUp, AlertCircle, Plus, RefreshCw, BarChart3, Boxes, Undo2, History } from 'lucide-react'
+import { Package, TrendingUp, AlertCircle, Plus, RefreshCw, BarChart3, Boxes, Undo2, History, Download } from 'lucide-react'
 import { dealersService } from '@/services/dealers.service'
 import type {
   StockSummaryItem,
   CreateDealerStockInPayload,
-  CreateDealerStockOutPayload,
 } from '@/types/dealers.types'
 import GiveStockModal from './GiveStockModal'
-import RecordSaleModal from './RecordSaleModal'
 import SalesReturnModal, { type CreateSalesReturnPayload } from './SalesReturnModal'
 import AddHistoricalStockModal, { type AddHistoricalStockPayload } from './AddHistoricalStockModal'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Progress } from '@/components/ui/progress'
 import {
@@ -39,33 +38,42 @@ import {
   ResponsiveContainer,
   Legend,
 } from 'recharts'
+import { toast } from 'sonner'
 
 interface Props {
   dealerId: string
   dealerName: string
 }
 
+const fmt = (n: number) =>
+  new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n)
+
 export default function StockSummaryTab({ dealerId, dealerName }: Props) {
   const [summary, setSummary] = useState<StockSummaryItem[]>([])
+  const [monthlySaleAmount, setMonthlySaleAmount] = useState(0)
+  const [totalSaleThisYear, setTotalSaleThisYear] = useState(0)
+  const [averageOrderValue, setAverageOrderValue] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [giveOpen, setGiveOpen] = useState(false)
-  const [saleOpen, setSaleOpen] = useState(false)
   const [returnOpen, setReturnOpen] = useState(false)
   const [historicalOpen, setHistoricalOpen] = useState(false)
   const [historicalLoading, setHistoricalLoading] = useState(false)
-  const [invoiceCount, setInvoiceCount] = useState(0)
+
+  // ✅ Export report — date range
+  const [exportStart, setExportStart] = useState('')
+  const [exportEnd, setExportEnd] = useState('')
+  const [exporting, setExporting] = useState(false)
 
   const load = useCallback(async () => {
     try {
       setLoading(true)
       setError(null)
-      const [stockRes, invoiceRes] = await Promise.all([
-        dealersService.getStockSummary(dealerId),
-        dealersService.getMainInvoices(dealerId),
-      ])
-      setSummary(stockRes.data.summary)
-      setInvoiceCount(invoiceRes?.data?.invoices?.length ?? 0)
+      const res = await dealersService.getStockSummary(dealerId)
+      setSummary(res.data.summary)
+      setMonthlySaleAmount(res.data.monthlySaleAmount)
+      setTotalSaleThisYear(res.data.totalSaleThisYear)
+      setAverageOrderValue(res.data.averageOrderValue)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load')
     } finally {
@@ -78,12 +86,6 @@ export default function StockSummaryTab({ dealerId, dealerName }: Props) {
   const handleGiveStock = async (data: CreateDealerStockInPayload) => {
     await dealersService.createStockIn(dealerId, data)
     setGiveOpen(false)
-    load()
-  }
-
-  const handleRecordSale = async (data: CreateDealerStockOutPayload) => {
-    await dealersService.createStockOut(dealerId, data)
-    setSaleOpen(false)
     load()
   }
 
@@ -104,13 +106,38 @@ export default function StockSummaryTab({ dealerId, dealerName }: Props) {
     }
   }
 
-  const totalGiven   = summary.reduce((s, i) => s + (i.given ?? 0) + (i.historicalIn ?? 0), 0)
-  const totalSold    = summary.reduce((s, i) => s + (i.sold ?? 0) + (i.historicalOut ?? 0), 0)
-  const totalBalance = summary.reduce((s, i) => s + i.balance, 0)
+  const handleExport = async () => {
+    setExporting(true)
+    try {
+      const blob = await dealersService.exportStockReport(dealerId, exportStart || undefined, exportEnd || undefined)
+      const url = window.URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `${dealerName.replace(/\s+/g, '_')}_stock_report.xlsx`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      window.URL.revokeObjectURL(url)
+      toast.success('Report downloaded')
+    } catch (e) {
+      toast.error('Failed to export report')
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  // ✅ Current Stock (with dealer right now) — sum of currentStock across all products
+  const totalCurrentStock = summary.reduce((s, i) => s + (i.currentStock ?? 0), 0)
+
+  // ✅ Stock Breakdown — Total Sold vs Total Pending, percentage-based
+  const totalSoldOverall = summary.reduce((s, i) => s + (i.totalSoldQty ?? 0), 0)
+  const totalPendingOverall = summary.reduce((s, i) => s + (i.totalPending ?? 0), 0)
+  const totalOverall = totalSoldOverall + totalPendingOverall
+  const percentSoldOverall = totalOverall > 0 ? Math.round((totalSoldOverall / totalOverall) * 100) : 0
 
   const pieData = [
-    { name: 'Sold',        value: totalSold,    color: 'hsl(142 71% 45%)' },
-    { name: 'With Dealer', value: totalBalance,  color: 'hsl(221 83% 53%)' },
+    { name: 'Total Sold',    value: totalSoldOverall,    color: 'hsl(142 71% 45%)' },
+    { name: 'Total Pending', value: totalPendingOverall, color: 'hsl(221 83% 53%)' },
   ].filter((d) => d.value > 0)
 
   if (loading) {
@@ -144,7 +171,6 @@ export default function StockSummaryTab({ dealerId, dealerName }: Props) {
         {/* ── Action Bar ── */}
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2 flex-wrap">
-            {/* Primary actions */}
             <Button size="sm" onClick={() => setGiveOpen(true)} className="gap-1.5">
               <Package className="w-3.5 h-3.5" />
               Give Stock
@@ -153,17 +179,15 @@ export default function StockSummaryTab({ dealerId, dealerName }: Props) {
               size="sm"
               variant="outline"
               onClick={() => setReturnOpen(true)}
-              disabled={totalBalance === 0 || loading}
+              disabled={totalCurrentStock === 0 || loading}
               className="gap-1.5 border-amber-200 text-amber-700 hover:bg-amber-50 hover:text-amber-800 dark:border-amber-800 dark:text-amber-400 dark:hover:bg-amber-950/40 disabled:opacity-40"
             >
               <Undo2 className="w-3.5 h-3.5" />
               Sales Return
             </Button>
 
-            {/* Divider */}
             <div className="w-px h-5 bg-border" />
 
-            {/* Historical — secondary, visually separated */}
             <Button
               size="sm"
               variant="outline"
@@ -219,47 +243,76 @@ export default function StockSummaryTab({ dealerId, dealerName }: Props) {
           </Card>
         ) : (
           <>
-            {/* ── Stats Cards ── */}
+            {/* ── Stats Cards — Current Stock / Total Sale / Monthly Sale / Average Order Value ── */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              {[
-                {
-                  label: 'Total Given',
-                  value: totalGiven,
-                  color: 'text-blue-600 dark:text-blue-400',
-                  bg: 'bg-blue-50/50 border-blue-100 dark:bg-blue-950/20 dark:border-blue-900',
-                },
-                {
-                  label: 'Total Sold',
-                  value: totalSold,
-                  color: 'text-emerald-600 dark:text-emerald-400',
-                  bg: 'bg-emerald-50/50 border-emerald-100 dark:bg-emerald-950/20 dark:border-emerald-900',
-                },
-                {
-                  label: 'Sold in Month',
-                  value: summary.reduce((s, i) => s + i.soldInMonth, 0),
-                  color: 'text-violet-600 dark:text-violet-400',
-                  bg: 'bg-violet-50/50 border-violet-100 dark:bg-violet-950/20 dark:border-violet-900',
-                },
-                {
-                  label: 'Total Invoices',
-                  value: invoiceCount,
-                  color: 'text-rose-600 dark:text-rose-400',
-                  bg: 'bg-rose-50/50 border-rose-100 dark:bg-rose-950/20 dark:border-rose-900',
-                },
-              ].map((s) => (
-                <Card key={s.label} className={s.bg}>
-                  <CardContent className="pt-4 pb-4">
-                    <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium mb-1">{s.label}</p>
-                    <p className={`text-2xl font-bold tabular-nums ${s.color}`}>{s.value}</p>
-                  </CardContent>
-                </Card>
-              ))}
+              <Card className="bg-blue-50/50 border-blue-100 dark:bg-blue-950/20 dark:border-blue-900">
+                <CardContent className="pt-4 pb-4">
+                  <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium mb-1">Current Stock</p>
+                  <p className="text-2xl font-bold tabular-nums text-blue-600 dark:text-blue-400">{totalCurrentStock}</p>
+                  <p className="text-[10px] text-muted-foreground mt-0.5">units given</p>
+                </CardContent>
+              </Card>
+
+              <Card className="bg-emerald-50/50 border-emerald-100 dark:bg-emerald-950/20 dark:border-emerald-900">
+                <CardContent className="pt-4 pb-4">
+                  <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium mb-1">Total Sale</p>
+                  <p className="text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">{totalSaleThisYear}</p>
+                  <p className="text-[10px] text-muted-foreground mt-0.5">This year</p>
+                </CardContent>
+              </Card>
+
+              <Card className="bg-violet-50/50 border-violet-100 dark:bg-violet-950/20 dark:border-violet-900">
+                <CardContent className="pt-4 pb-4">
+                  <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium mb-1">Monthly Sale</p>
+                  <p className="text-2xl font-bold tabular-nums text-violet-600 dark:text-violet-400">{fmt(monthlySaleAmount)}</p>
+                </CardContent>
+              </Card>
+
+              <Card className="bg-rose-50/50 border-rose-100 dark:bg-rose-950/20 dark:border-rose-900">
+                <CardContent className="pt-4 pb-4">
+                  <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium mb-1">Average Order Value</p>
+                  <p className="text-2xl font-bold tabular-nums text-rose-600 dark:text-rose-400">{fmt(averageOrderValue)}</p>
+                </CardContent>
+              </Card>
             </div>
+
+            {/* ── Export Report ── */}
+            <Card>
+              <CardContent className="pt-4 pb-4">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Download className="w-4 h-4 text-muted-foreground shrink-0" />
+                  <span className="text-xs font-medium text-foreground shrink-0">Monthly Report:</span>
+                  <Input
+                    type="date"
+                    value={exportStart}
+                    onChange={(e) => setExportStart(e.target.value)}
+                    className="h-8 text-xs w-auto"
+                  />
+                  <span className="text-xs text-muted-foreground">to</span>
+                  <Input
+                    type="date"
+                    value={exportEnd}
+                    onChange={(e) => setExportEnd(e.target.value)}
+                    className="h-8 text-xs w-auto"
+                  />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="gap-1.5 ml-auto"
+                    onClick={handleExport}
+                    disabled={exporting}
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    {exporting ? 'Exporting…' : 'Export Excel'}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
 
             {/* ── Chart + Table row ── */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
 
-              {/* Pie Chart */}
+              {/* Pie Chart — Total Sold vs Total Pending */}
               {pieData.length > 0 && (
                 <Card className="lg:col-span-1">
                   <CardHeader className="pb-0">
@@ -267,7 +320,7 @@ export default function StockSummaryTab({ dealerId, dealerName }: Props) {
                       <BarChart3 className="w-4 h-4 text-violet-500" />
                       Stock Breakdown
                     </CardTitle>
-                    <CardDescription className="text-xs">Sold vs remaining with dealer</CardDescription>
+                    <CardDescription className="text-xs">Sold vs pending overall</CardDescription>
                   </CardHeader>
                   <CardContent className="pt-2">
                     <ResponsiveContainer width="100%" height={200}>
@@ -298,14 +351,14 @@ export default function StockSummaryTab({ dealerId, dealerName }: Props) {
                     </ResponsiveContainer>
                     <div className="mt-1 text-center">
                       <p className="text-xs text-muted-foreground">
-                        {totalGiven > 0 ? Math.round((totalSold / totalGiven) * 100) : 0}% sold overall
+                        {percentSoldOverall}% sold overall
                       </p>
                     </div>
                   </CardContent>
                 </Card>
               )}
 
-              {/* Product Table */}
+              {/* Product Table — Current Stock ↔ Total Stock swapped positions */}
               <Card className={pieData.length > 0 ? 'lg:col-span-2' : 'lg:col-span-3'}>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm font-semibold flex items-center gap-2">
@@ -319,17 +372,18 @@ export default function StockSummaryTab({ dealerId, dealerName }: Props) {
                       <TableHeader>
                         <TableRow className="bg-muted/40 hover:bg-muted/40">
                           <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Product</TableHead>
-                          <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground text-right">Given</TableHead>
+                          <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground text-right leading-tight">
+                            <span className="block">Current</span>
+                            <span className="block">Stock</span>
+                          </TableHead>
                           <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground text-right">Sold</TableHead>
-                          <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground text-right">Balance</TableHead>
+                          <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground text-right">Total Stock</TableHead>
                           <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground min-w-[120px]">Sold %</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {summary.map(({ product, given, sold, balance, historicalIn, historicalOut, isHistoricalOnly }) => {
-                          const totalGivenRow = (given ?? 0) + (historicalIn ?? 0)
-                          const totalSoldRow  = (sold ?? 0)  + (historicalOut ?? 0)
-                          const pct = totalGivenRow > 0 ? Math.round((totalSoldRow / totalGivenRow) * 100) : 0
+                        {summary.map((item) => {
+                          const { product, currentStock, totalSoldQty, totalStock, percentSold, isHistoricalOnly } = item
                           return (
                             <TableRow key={product.id ?? product.name} className="hover:bg-muted/30">
                               <TableCell>
@@ -350,30 +404,30 @@ export default function StockSummaryTab({ dealerId, dealerName }: Props) {
                                   )}
                                 </div>
                               </TableCell>
-                              <TableCell className="text-right tabular-nums text-sm text-blue-600 dark:text-blue-400 font-medium">
-                                {totalGivenRow}
-                              </TableCell>
-                              <TableCell className="text-right tabular-nums text-sm text-emerald-600 dark:text-emerald-400 font-medium">
-                                {totalSoldRow}
-                              </TableCell>
                               <TableCell className="text-right">
                                 <Badge
-                                  variant={balance === 0 ? 'destructive' : balance < 5 ? 'outline' : 'secondary'}
+                                  variant={currentStock === 0 ? 'destructive' : currentStock < 5 ? 'outline' : 'secondary'}
                                   className={
-                                    balance === 0
+                                    currentStock === 0
                                       ? ''
-                                      : balance < 5
+                                      : currentStock < 5
                                       ? 'border-amber-300 text-amber-700 bg-amber-50 dark:border-amber-700 dark:text-amber-400 dark:bg-amber-950/30'
                                       : 'text-foreground'
                                   }
                                 >
-                                  {balance}
+                                  {currentStock}
                                 </Badge>
+                              </TableCell>
+                              <TableCell className="text-right tabular-nums text-sm text-emerald-600 dark:text-emerald-400 font-medium">
+                                {totalSoldQty}
+                              </TableCell>
+                              <TableCell className="text-right tabular-nums text-sm text-blue-600 dark:text-blue-400 font-medium">
+                                {totalStock}
                               </TableCell>
                               <TableCell>
                                 <div className="flex items-center gap-2">
-                                  <Progress value={pct} className="h-1.5 flex-1" />
-                                  <span className="text-xs text-muted-foreground tabular-nums w-8 text-right">{pct}%</span>
+                                  <Progress value={percentSold} className="h-1.5 flex-1" />
+                                  <span className="text-xs text-muted-foreground tabular-nums w-8 text-right">{percentSold}%</span>
                                 </div>
                               </TableCell>
                             </TableRow>
@@ -394,14 +448,6 @@ export default function StockSummaryTab({ dealerId, dealerName }: Props) {
         onClose={() => setGiveOpen(false)}
         onSubmit={handleGiveStock}
         dealerName={dealerName}
-      />
-      <RecordSaleModal
-        open={saleOpen}
-        onClose={() => setSaleOpen(false)}
-        onSubmit={handleRecordSale}
-        dealerName={dealerName}
-        dealerId={dealerId}
-        stockSummary={summary}
       />
       <SalesReturnModal
         open={returnOpen}

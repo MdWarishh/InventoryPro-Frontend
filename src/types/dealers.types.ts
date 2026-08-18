@@ -21,8 +21,11 @@ export interface Dealer {
   }
   stockIns?: StockInEntry[]
   stockOuts?: StockOutEntry[]
-  stockValue?: number  
-  profit?: number      
+  // ✅ Dealer card fields (from getAllDealers)
+  stockIn?: number          // total units given (Stock In)
+  totalSale?: number        // total units sold (Sale)
+  stockValue?: number       // MRP-based stock value
+  allTimeProfit?: number    // all-time profit, clamped 0
 }
 
 export interface Product {
@@ -31,6 +34,7 @@ export interface Product {
   sku: string
   sellingPrice?: number
   purchasePrice?: number
+   mrp?: number           
   hasSerialNumbers?: boolean
 }
 
@@ -61,15 +65,19 @@ export interface StockInEntry {
   productId: string
   branchId: string
   quantity: number
-  purchasePrice: number
+  purchasePrice: number        // company purchase price
+  dealerPurchasePrice: number  // ✅ NEW — purchase price to dealer
+  mrp: number                  // ✅ NEW
+  lowStockThreshold: number    // ✅ NEW
   dealerId?: string
   sourceNote?: string
   referenceNo?: string
   date: string
   createdAt: string
   product: Product
-  branch: Branch
+ branch: Branch | null   
   serialNumbers?: SerialNumberRef[]
+   isHistorical?: boolean   
 }
 
 export interface StockOutEntry {
@@ -85,13 +93,22 @@ export interface StockOutEntry {
   product: Product
   branch: Branch
   serialNumbers?: SerialNumberRef[]
+  purchasePrice?: number   // "Purchase Price" — company se liya price (weighted avg)
+  dealerPrice?: number     // "Dealer Price" — jo dealer ko becha (= salePrice)
+  profit?: number          // (dealerPrice - purchasePrice) × qty, clamp 0
 }
 
 export interface StockSummaryItem {
   product: Product
   given: number
   sold: number
-  balance: number
+  balance?: number            // legacy field, agar backend abhi bhi bhejta ho
+  currentStock: number        // ✅ NEW — "Total Stock" card / current stock with dealer
+  totalStock: number          // ✅ NEW — product-wise "Total Stock"
+  totalSoldQty: number        // ✅ NEW — product-wise "Total Sold"
+  totalPending: number        // ✅ NEW — Stock Breakdown "Total Pending"
+  percentSold: number         // ✅ NEW
+  percentPending: number      // ✅ NEW
   soldInMonth: number
   salesReturn: number
   historicalIn?: number
@@ -128,8 +145,7 @@ export interface Pagination {
   pages: number
 }
 
-// ─── NEW: Unbilled Stock types ────────────────────────────────────────────────
-// GET /dealers/:id/unbilled-stock response shape
+// ─── Unbilled Stock types ──────────────────────────────────────────────────────
 
 export interface UnbilledSerial {
   id: string
@@ -143,7 +159,7 @@ export interface UnbilledStockProduct {
   sellingPrice: number
   gstRate: number
   hasSerialNumbers: boolean
-  quantity: number          // = serials.length
+  quantity: number
   serials: UnbilledSerial[]
 }
 
@@ -154,13 +170,14 @@ export interface UnbilledStockRes {
   }
 }
 
-// ─── NEW: Main invoices linked to dealer ──────────────────────────────────────
+// ─── Main invoices linked to dealer ────────────────────────────────────────────
+
 export interface MainInvoiceStockOut {
   id: string
   quantity: number
   sellingPrice: number
-  productName: string | null          // ✅ add kiya — manual items ka naam
-  product: { name: string; sku?: string } | null   // ✅ optional banaya
+  productName: string | null
+  product: { name: string; sku?: string } | null
   serialNumbers: { id: string; serialNumber: string }[]
 }
 
@@ -216,22 +233,28 @@ export interface CreateDealerStockInPayload {
   productId: string
   branchId: string
   quantity: number
-  costPrice: number
+  costPrice: number             // company purchase price (auto-filled from stock-in, editable)
+  dealerPurchasePrice: number   // ✅ NEW — purchase price to dealer
+  mrp: number                   // ✅ NEW
+  lowStockThreshold?: number    // ✅ NEW — default 10 on backend
   date?: string
   referenceNo?: string
   notes?: string
   serialNumberIds?: string[]
 }
 
-export interface CreateDealerStockOutPayload {
-  productId: string
-  branchId: string
+export interface UpdateDealerStockInPayload {
+  productId?: string
+  branchId?: string
   quantity: number
-  salePrice: number
-  date?: string
+  costPrice: number
+  dealerPurchasePrice?: number  // ✅ NEW
+  mrp?: number                  // ✅ NEW
+  lowStockThreshold?: number    // ✅ NEW
+  referenceNo?: string
   notes?: string
   serialNumberIds?: string[]
-  productName?: string   
+  date?: string
 }
 
 export interface CreateInvoicePayload {
@@ -254,10 +277,11 @@ export interface HistoryFilters {
   endDate?: string
 }
 
+// ✅ UPDATED — matches getDealersOverviewStats response exactly
 export interface DealersOverviewStats {
-  totalWholesaleRevenue: number
-  totalSaleCount: number   
-  allProfit: number
+  totalWholesaleRevenue: number   // all-time sales price, all dealers
+  totalSaleThisMonth: number      // this month's sales price (amount, NOT count)
+  allProfit: number               // all-time profit, clamp 0
   productsInHand: number
   lowStockItems: number
 }
@@ -278,21 +302,26 @@ export interface DealerHistoricalStock {
   serialNumbers: string[]
   type: DealerHistoricalType
   quantity: number
-  purchasePrice: number
-  salePrice: number
+  purchasePrice: number          // purchase price to company
+  dealerPurchasePrice: number    // ✅ NEW — purchase price to dealer
+  salePrice: number              // legacy, not set from this form anymore
+  lowStockThreshold: number      // ✅ NEW
   date: string
   notes?: string | null
   createdAt: string
   product?: Product | null
 }
 
+// ✅ UPDATED — "Add Past Stocks" form payload: no salePrice, added dealerPurchasePrice + lowStockThreshold
 export interface AddHistoricalStockPayload {
   productId?: string
   productName: string
-  type: DealerHistoricalType
+  type: 'IN'
   quantity: number
-  purchasePrice: number
-  salePrice: number
+  purchasePrice: number          // purchase price to company
+  dealerPurchasePrice: number    
+  mrp: number
+  lowStockThreshold?: number     // ✅ NEW
   serialNumbers: string[]
   date: string
   notes?: string
@@ -312,7 +341,7 @@ export interface CreateSalesReturnPayload {
   serialNumberIds?: string[]
   notes?: string
   date?: string
-  productName?: string   // ✅ ye bhi add karo
+  productName?: string
 }
 
 export interface AssignedProductSerial {
@@ -330,14 +359,55 @@ export interface AssignedProduct {
   sku: string | null
   sellingPrice: number
   gstRate: number
+  mrp?: number      
   hasSerialNumbers: boolean
   quantity: number
   serials: AssignedProductSerial[]
 }
 
 export interface AssignedProductsRes {
-  data: { 
+  data: {
     dealer: Pick<Dealer, 'id' | 'name' | 'phone' | 'email' | 'address' | 'gstNumber'>
     products: AssignedProduct[]
   }
+}
+
+// ─── NEW: Dealer Detail Graph ──────────────────────────────────────────────────
+// GET /dealers/:id/graph
+
+export interface DealerGraphData {
+  allTimePurchasePrice: number
+  allTimeSalesPrice: number
+  allTimeProfit: number
+  stockValueMrp: number
+  monthlySales: number[]   // [jan, feb, ... dec] — 12 entries, sales price per month, current year
+}
+
+export interface DealerGraphRes {
+  data: DealerGraphData
+}
+
+// ─── NEW: Dealer Sales Stats (Sales section) ───────────────────────────────────
+// GET /dealers/:id/sales-stats
+
+export interface DealerSalesStats {
+  totalRevenueThisMonth: number
+  averageOrderValueThisMonth: number
+  unitsSoldThisMonth: number
+}
+
+export interface DealerSalesStatsRes {
+  data: DealerSalesStats
+}
+
+export interface UpdateHistoricalStockPayload {
+  productName?: string
+  serialNumbers?: string[]
+  quantity?: number
+  purchasePrice?: number
+  dealerPurchasePrice?: number
+  mrp?: number
+  lowStockThreshold?: number
+  date?: string
+  notes?: string
 }

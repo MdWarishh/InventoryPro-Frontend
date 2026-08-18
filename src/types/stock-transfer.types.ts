@@ -51,6 +51,7 @@ export interface StockInPayload {
   branchId: string
   quantity: number
   purchasePrice: number
+    mrp?: number        
   dealerId?: string
   sourceNote?: string
   referenceNo?: string
@@ -61,6 +62,7 @@ export interface StockInPayload {
 export interface UpdateStockInPayload {
   quantity: number
   purchasePrice: number
+    mrp?: number        
   dealerId?: string
   sourceNote?: string
   referenceNo?: string
@@ -78,6 +80,7 @@ export interface StockInRecord {
   referenceNo?: string
   sourceNote?: string
   product?: { id: string; name: string; sku: string; brand?: string; hasSerialNumbers: boolean }
+    mrp?: number        
   branch?: { id: string; name: string }
   dealer?: { id: string; name: string }
   serialNumbers?: SerialNumber[]
