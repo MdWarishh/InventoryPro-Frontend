@@ -136,7 +136,7 @@ export default function StockOutTab({ dealerId }: Props) {
               <div>
                 <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium mb-1">Total Revenue</p>
                 <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">{fmt(stats.totalRevenueThisMonth)}</p>
-                <p className="text-[10px] text-muted-foreground mt-0.5">This month</p>
+                <p className="text-[10px] text-muted-foreground mt-0.5">In This month</p>
               </div>
               <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 flex items-center justify-center shrink-0">
                 <IndianRupee className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
@@ -151,7 +151,7 @@ export default function StockOutTab({ dealerId }: Props) {
               <div>
                 <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium mb-1">Average Order Value</p>
                 <p className="text-2xl font-bold text-amber-600 dark:text-amber-400 tabular-nums">{fmt(stats.averageOrderValueThisMonth)}</p>
-                <p className="text-[10px] text-muted-foreground mt-0.5">This month</p>
+                <p className="text-[10px] text-muted-foreground mt-0.5">In This month</p>
               </div>
               <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-900/40 flex items-center justify-center shrink-0">
                 <Hash className="w-5 h-5 text-amber-600 dark:text-amber-400" />
@@ -166,7 +166,7 @@ export default function StockOutTab({ dealerId }: Props) {
               <div>
                 <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium mb-1">Units Sold</p>
                 <p className="text-2xl font-bold text-sky-600 dark:text-sky-400 tabular-nums">{stats.unitsSoldThisMonth}</p>
-                <p className="text-[10px] text-muted-foreground mt-0.5">This month</p>
+                <p className="text-[10px] text-muted-foreground mt-0.5">In This month</p>
               </div>
               <div className="w-10 h-10 rounded-xl bg-sky-100 dark:bg-sky-900/40 flex items-center justify-center shrink-0">
                 <Package className="w-5 h-5 text-sky-600 dark:text-sky-400" />

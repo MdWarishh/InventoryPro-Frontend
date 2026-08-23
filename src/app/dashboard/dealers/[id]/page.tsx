@@ -338,7 +338,7 @@ export default function DealerDetailPage() {
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5">
                         <span className="w-2 h-2 rounded-full shrink-0 bg-emerald-500" />
-                        <span className="text-xs text-muted-foreground">Sales Price (This Year)</span>
+                        <span className="text-xs text-muted-foreground">Total Revenue</span>
                       </div>
                       <span className="text-xs font-bold tabular-nums text-foreground">
                         {fmt(salesPriceThisYear)}

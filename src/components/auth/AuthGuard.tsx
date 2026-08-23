@@ -3,6 +3,7 @@
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
+import { useAuthStore } from '@/store/auth.store'
 
 interface AuthGuardProps {
   children: React.ReactNode
@@ -10,19 +11,20 @@ interface AuthGuardProps {
 
 export function AuthGuard({ children }: AuthGuardProps) {
   const { isAuthenticated, isLoading, fetchMe } = useAuth()
+  const hasHydrated = useAuthStore((s) => s.hasHydrated)
   const router = useRouter()
 
   useEffect(() => {
-    fetchMe()
-  }, [fetchMe])
+    if (hasHydrated) fetchMe()
+  }, [hasHydrated, fetchMe])
 
   useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
+    if (hasHydrated && !isLoading && !isAuthenticated) {
       router.replace('/auth/login')
     }
-  }, [isAuthenticated, isLoading, router])
+  }, [hasHydrated, isAuthenticated, isLoading, router])
 
-  if (isLoading) {
+  if (!hasHydrated || isLoading) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-4">
@@ -42,19 +44,20 @@ export function AuthGuard({ children }: AuthGuardProps) {
 
 export function GuestGuard({ children }: AuthGuardProps) {
   const { isAuthenticated, isLoading, fetchMe } = useAuth()
+  const hasHydrated = useAuthStore((s) => s.hasHydrated)
   const router = useRouter()
 
   useEffect(() => {
-    fetchMe()
-  }, [fetchMe])
+    if (hasHydrated) fetchMe()
+  }, [hasHydrated, fetchMe])
 
   useEffect(() => {
-    if (!isLoading && isAuthenticated) {
+    if (hasHydrated && !isLoading && isAuthenticated) {
       router.replace('/dashboard')
     }
-  }, [isAuthenticated, isLoading, router])
+  }, [hasHydrated, isAuthenticated, isLoading, router])
 
-  if (isLoading) {
+  if (!hasHydrated || isLoading) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <div className="h-10 w-10 animate-spin rounded-full border-4 border-primary border-t-transparent" />

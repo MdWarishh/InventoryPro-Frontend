@@ -344,7 +344,7 @@ const totalCategoryUnits = useMemo(
     {
   label: 'Total Stock Value',
   value: fmtFull(stats?.totalStockValueMrp ?? 0),
-  sub: 'MRP-based (latest stock-in)',
+  sub: 'Purchase Price',
   iconBg: 'bg-violet-100 dark:bg-violet-950/40',
   icon: <Boxes className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />,
   valueColor: 'text-violet-600 dark:text-violet-400',

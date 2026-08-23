@@ -10,6 +10,7 @@ interface AuthState {
   user: User | null
   isAuthenticated: boolean
   isLoading: boolean
+  hasHydrated: boolean
   error: string | null
 
   // Actions
@@ -18,6 +19,7 @@ interface AuthState {
   fetchMe: () => Promise<void>
   clearError: () => void
   setUser: (user: User) => void
+  setHasHydrated: (state: boolean) => void
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -25,7 +27,8 @@ export const useAuthStore = create<AuthState>()(
     (set, get) => ({
       user: null,
       isAuthenticated: false,
-      isLoading: false,
+      isLoading: true,
+      hasHydrated: false,
       error: null,
 
       login: async (payload) => {
@@ -56,12 +59,12 @@ export const useAuthStore = create<AuthState>()(
       },
 
       fetchMe: async () => {
+        set({ isLoading: true })
         const token = tokenStorage.getAccess()
         if (!token) {
-          set({ isAuthenticated: false, user: null })
+          set({ isAuthenticated: false, user: null, isLoading: false })
           return
         }
-        set({ isLoading: true })
         try {
           const user = await authService.getMe()
           set({ user, isAuthenticated: true, isLoading: false })
@@ -74,6 +77,8 @@ export const useAuthStore = create<AuthState>()(
       clearError: () => set({ error: null }),
 
       setUser: (user) => set({ user }),
+
+      setHasHydrated: (state) => set({ hasHydrated: state }),
     }),
     {
       name: 'inv-auth-storage',
@@ -83,6 +88,9 @@ export const useAuthStore = create<AuthState>()(
         user: state.user,
         isAuthenticated: state.isAuthenticated,
       }),
+      onRehydrateStorage: () => (state) => {
+        state?.setHasHydrated(true)
+      },
     }
   )
 )

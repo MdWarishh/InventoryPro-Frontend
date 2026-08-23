@@ -149,7 +149,7 @@ export default function DealerCard({ dealer, onEdit, onDelete }: Props) {
         {/* ── All-Time Profit — always positive (backend clamped) ── */}
         <div className="flex items-center justify-between px-3 py-2 rounded-lg border text-xs bg-sky-50 border-sky-100 dark:bg-sky-950/20 dark:border-sky-900">
           <span className="font-medium text-sky-600 dark:text-sky-400">
-            All-Time Profit
+            All-Time Profit (in this month)
           </span>
           <span className="font-bold tabular-nums text-sky-700 dark:text-sky-400">
             {fmtINR(profit)}

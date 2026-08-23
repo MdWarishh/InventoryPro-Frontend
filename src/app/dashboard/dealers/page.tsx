@@ -176,7 +176,7 @@ export default function DealersPage() {
             },
             {
               label: 'Products in Hand',
-              sub: undefined,
+              sub: 'All Dealers products in hand',
               value: (stats?.productsInHand ?? 0).toLocaleString('en-IN'),
               icon: Package,
               iconBg: 'bg-violet-100 dark:bg-violet-950/40',

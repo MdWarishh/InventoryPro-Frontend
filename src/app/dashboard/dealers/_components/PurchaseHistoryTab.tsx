@@ -135,7 +135,7 @@ const handleDeleteConfirm = async () => {
               <div>
                 <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium mb-1">Total Stock Value</p>
                 <p className="text-2xl font-bold text-blue-600 dark:text-blue-400 tabular-nums">{fmt(totalStockValue)}</p>
-                <p className="text-[10px] text-muted-foreground mt-0.5">MRP · All time</p>
+                <p className="text-[10px] text-muted-foreground mt-0.5">In This Month</p>
               </div>
               <div className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-900/40 flex items-center justify-center shrink-0">
                 <IndianRupee className="w-5 h-5 text-blue-600 dark:text-blue-400" />
@@ -150,7 +150,7 @@ const handleDeleteConfirm = async () => {
               <div>
                 <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium mb-1">Total Sale</p>
                 <p className="text-2xl font-bold text-violet-600 dark:text-violet-400 tabular-nums">{fmt(totalSaleThisMonth)}</p>
-                <p className="text-[10px] text-muted-foreground mt-0.5">This month · Sales price</p>
+                <p className="text-[10px] text-muted-foreground mt-0.5">In This Month</p>
               </div>
               <div className="w-10 h-10 rounded-xl bg-violet-100 dark:bg-violet-900/40 flex items-center justify-center shrink-0">
                 <TrendingUp className="w-5 h-5 text-violet-600 dark:text-violet-400" />
@@ -165,7 +165,7 @@ const handleDeleteConfirm = async () => {
               <div>
                 <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium mb-1">Units Given</p>
                 <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">{unitsGivenThisMonth}</p>
-                <p className="text-[10px] text-muted-foreground mt-0.5">This month</p>
+                <p className="text-[10px] text-muted-foreground mt-0.5">In This month</p>
               </div>
               <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 flex items-center justify-center shrink-0">
                 <Package className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
@@ -230,8 +230,8 @@ const handleDeleteConfirm = async () => {
                       <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Product</TableHead>
                       <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Branch</TableHead>
                       <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground text-right">Qty</TableHead>
-                      <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground text-right">Cost</TableHead>
-                      <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground text-right">Total</TableHead>
+                      <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground text-right">Prch. Price</TableHead>
+                      <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground text-right">Dea. price</TableHead>
                       <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground w-20">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -257,7 +257,7 @@ const handleDeleteConfirm = async () => {
                         <TableCell className="text-right tabular-nums text-sm">{item.quantity}</TableCell>
                         <TableCell className="text-right tabular-nums text-sm text-muted-foreground">{fmt(item.purchasePrice)}</TableCell>
                         <TableCell className="text-right tabular-nums text-sm font-semibold text-blue-600 dark:text-blue-400">
-                          {fmt(item.purchasePrice * item.quantity)}
+                      {fmt(item.dealerPurchasePrice)}
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-1">
