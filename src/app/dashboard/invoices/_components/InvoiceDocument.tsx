@@ -1,6 +1,6 @@
 'use client'
 
-import type { Invoice } from '@/types/invoices.types'
+import type { Invoice, StockOut } from '@/types/invoices.types'
 
 // ── Helpers (same as detail page) ────────────────────────────────────────────
 const ones = ['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine',
@@ -39,6 +39,21 @@ function splitFooterLines(text: string | undefined): string[] {
   const byNumber = text.split(/(?=\d+\.\s)/).map(x => x.trim()).filter(Boolean)
   if (byNumber.length > 1) return byNumber
   return text.trim() ? [text.trim()] : []
+}
+
+// ✅ FIX — dealer invoice ke sold serials stockOutId se nahi, dealerInvoiceId se link
+// hote hain isliye so.serialNumbers hamesha khali aata hai dealer sale mein.
+// Fallback: invoice.dealerSerials se isi product ke serials match karo.
+function getDisplaySerials(so: StockOut, invoice: Invoice): string[] {
+  if (so.serialNumbers?.length) {
+    return so.serialNumbers.map(sn => sn.serialNumber)
+  }
+  if (invoice.dealerId && invoice.dealerSerials?.length && so.productId) {
+    return invoice.dealerSerials
+      .filter(s => s.productId === so.productId)
+      .map(s => s.serialNumber)
+  }
+  return []
 }
 
 // ── Props ─────────────────────────────────────────────────────────────────────
@@ -163,7 +178,7 @@ export default function InvoiceDocument({ invoice }: Props) {
             <tbody>
               {invoice.stockOuts.map((so, idx) => {
                 const amount  = so.sellingPrice * so.quantity
-                const serials = so.serialNumbers?.map(sn => sn.serialNumber).join(' / ')
+                const serials = getDisplaySerials(so, invoice).join(' / ')   // ✅ FIX
                 return (
                   <tr key={so.id} style={{ borderBottom: '1px solid #000' }}>
                     <td style={{ padding: '7px 10px', verticalAlign: 'top',

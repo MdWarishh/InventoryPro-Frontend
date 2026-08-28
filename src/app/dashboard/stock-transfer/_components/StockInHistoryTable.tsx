@@ -13,9 +13,10 @@ import {
   AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
   AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { Package, Pencil, Trash2 } from 'lucide-react'
+import { Package, Pencil, Trash2, Eye } from 'lucide-react'
 import { toast } from 'sonner'
 import { stockService } from '@/services/stock-transfer.service'
+import StockRecordViewDialog from './StockRecordViewDialog'
 
 const fmt = (n: number) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n)
@@ -33,6 +34,7 @@ interface Props {
 export default function StockInHistoryTable({ items, fetching, onEdit, onDeleteSuccess }: Props) {
   const queryClient = useQueryClient()
   const [deleteTarget, setDeleteTarget] = useState<StockInRecord | null>(null)
+  const [viewTarget, setViewTarget] = useState<StockInRecord | null>(null)   // ✅ ADD
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => stockService.deleteStockIn(id),
@@ -60,7 +62,7 @@ export default function StockInHistoryTable({ items, fetching, onEdit, onDeleteS
             <TableHead>Purchase Price</TableHead>
             <TableHead>Dealer</TableHead>
             <TableHead>Date</TableHead>
-            <TableHead className="w-[80px]">Actions</TableHead>
+            <TableHead className="w-[110px]">Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -74,7 +76,7 @@ export default function StockInHistoryTable({ items, fetching, onEdit, onDeleteS
             ))
           ) : items.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={8} className="py-16 text-center">
+              <TableCell colSpan={7} className="py-16 text-center">
                 <div className="flex flex-col items-center gap-3 text-muted-foreground">
                   <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center">
                     <Package className="w-6 h-6" />
@@ -121,7 +123,15 @@ export default function StockInHistoryTable({ items, fetching, onEdit, onDeleteS
                 {fmtDate(r.date)}
               </TableCell>
               <TableCell>
-                <div className="flex items-center gap-1 opacity-100  transition-opacity">
+                <div className="flex items-center gap-1 opacity-100 transition-opacity">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7 text-muted-foreground hover:text-slate-100"
+                    onClick={() => setViewTarget(r)}
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                  </Button>
                   <Button
                     variant="ghost"
                     size="icon"
@@ -144,6 +154,13 @@ export default function StockInHistoryTable({ items, fetching, onEdit, onDeleteS
           ))}
         </TableBody>
       </Table>
+
+      <StockRecordViewDialog
+        type="in"
+        record={viewTarget}
+        open={!!viewTarget}
+        onOpenChange={(open) => !open && setViewTarget(null)}
+      />
 
       <AlertDialog open={!!deleteTarget} onOpenChange={open => !open && setDeleteTarget(null)}>
         <AlertDialogContent>

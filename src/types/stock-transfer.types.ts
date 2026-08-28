@@ -22,7 +22,7 @@ export interface Dealer {
 export interface SerialNumber {
   id: string
   serialNumber: string
-  status: 'AVAILABLE' | 'SOLD' | 'DAMAGED'
+  status: 'AVAILABLE' | 'SOLD' | 'DAMAGED' | 'TRANSFERRED' | 'DEALER_HISTORICAL'   // ✅ updated
   branchId: string
   productId: string
 }
@@ -70,6 +70,9 @@ export interface UpdateStockInPayload {
   serialNumbers?: string[]
 }
 
+
+
+// ─── Stock In ─────────────────────────────────────────────────────────────────
 export interface StockInRecord {
   id: string
   productId: string
@@ -80,9 +83,35 @@ export interface StockInRecord {
   referenceNo?: string
   sourceNote?: string
   product?: { id: string; name: string; sku: string; brand?: string; hasSerialNumbers: boolean }
-    mrp?: number        
+  mrp?: number
   branch?: { id: string; name: string }
   dealer?: { id: string; name: string }
+  serialNumbers?: SerialNumber[]
+}
+
+// ─── Stock Out ────────────────────────────────────────────────────────────────
+export interface StockOutRecord {
+  id: string
+  productId: string
+  branchId: string
+  quantity: number
+  sellingPrice: number
+  date: string
+  customerName?: string
+  customerPhone?: string
+  notes?: string
+  productName?: string          // ✅ ADD — manual/dealer free-text items ke liye
+  mrp?: number                  // ✅ ADD
+  product?: { id: string; name: string; sku: string; brand?: string }
+  branch?: { id: string; name: string }
+  invoice?: {
+    id: string
+    invoiceNumber: string
+    dealer?: { id: string; name: string; phone?: string }   // ✅ ADD — backend fix se ab yahan aayega
+  }
+  dealer?: { id: string; name: string; phone?: string } | null   // ✅ ADD — flattened, backend se seedha
+  dealerName?: string | null                                      // ✅ ADD — flattened, backend se seedha
+  displayProductName?: string                                     // ✅ ADD — backend se computed
   serialNumbers?: SerialNumber[]
 }
 
@@ -113,22 +142,6 @@ export interface UpdateStockOutPayload {
   invoiceId?: string
   notes?: string
   date?: string
-}
-
-export interface StockOutRecord {
-  id: string
-  productId: string
-  branchId: string
-  quantity: number
-  sellingPrice: number
-  date: string
-  customerName?: string
-  customerPhone?: string
-  notes?: string
-  product?: { id: string; name: string; sku: string; brand?: string }
-  branch?: { id: string; name: string }
-  invoice?: { id: string; invoiceNumber: string }
-  serialNumbers?: SerialNumber[]
 }
 
 // ─── Transfer ─────────────────────────────────────────────────────────────────
