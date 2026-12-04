@@ -104,29 +104,6 @@ export default function InvoiceDetailPage() {
     getInvoiceById(id).then(setInvoice).catch(console.error).finally(() => setLoading(false))
   }, [id])
 
-  // ── Print se pehle content ko auto-shrink karo taaki footer kabhi cut na ho ──
-  useEffect(() => {
-    const handleBeforePrint = () => {
-      const root = document.getElementById('invoice-root')
-      if (!root) return
-      root.style.zoom = '1'
-      const contentHeightPx = root.scrollHeight
-      const pageHeightPx = 297 * (96 / 25.4) // A4 height in px @96dpi ≈ 1122.5
-      const zoom = contentHeightPx > pageHeightPx ? pageHeightPx / contentHeightPx : 1
-      root.style.zoom = zoom.toString()
-    }
-    const handleAfterPrint = () => {
-      const root = document.getElementById('invoice-root')
-      if (root) root.style.zoom = '1'
-    }
-    window.addEventListener('beforeprint', handleBeforePrint)
-    window.addEventListener('afterprint', handleAfterPrint)
-    return () => {
-      window.removeEventListener('beforeprint', handleBeforePrint)
-      window.removeEventListener('afterprint', handleAfterPrint)
-    }
-  }, [])
-  
   const handleDeleteConfirm = async () => {
     setDeleting(true)
     try {
@@ -253,52 +230,37 @@ export default function InvoiceDetailPage() {
         onCancel={() => setShowDeleteDialog(false)}
       />
 
-  {/* ══ PRINT STYLES ═════════════════════════════════════════════════════ */}
+  {/* ══ PRINT STYLES ═════════════════════════════════════════════════════
+      Each .invoice-page is exactly one A4 sheet; rows were already packed into
+      pages by InvoiceDocument, so print and PDF paginate identically. */}
 <style>{`
+  .invoice-document .invoice-page { box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .invoice-document .invoice-page + .invoice-page { margin-top: 16px; }
+
   @media print {
     @page { size: A4 portrait; margin: 0; }
     html, body { margin: 0 !important; padding: 0 !important; background: white !important; }
 
-    /* Step 1: sab kuch hide karo */
     body * { visibility: hidden !important; }
+    .invoice-document, .invoice-document * { visibility: visible !important; }
+    .invoice-measure { display: none !important; }
 
-    /* Step 2: sirf invoice aur uske andar ka content wapas visible karo */
-    #invoice-root, #invoice-root * { visibility: visible !important; }
-
-    /* Step 3: invoice ko page ke top-left pe fix karo, normal flow se nikal ke */
-    #invoice-root {
-      visibility: visible !important;
+    .invoice-document {
       position: absolute !important;
       left: 0 !important;
       top: 0 !important;
-      width: 210mm !important;
-      height: 297mm !important;
-      min-height: 0 !important;
-      max-height: 297mm !important;
-      overflow: hidden !important;
       margin: 0 !important;
-      padding: 10mm 10mm 0 10mm !important;
+    }
+    .invoice-document .invoice-page {
+      margin: 0 !important;
       box-shadow: none !important;
-      display: flex !important;
-      flex-direction: column !important;
-      background: white !important;
-      page-break-after: avoid !important;
-      break-after: avoid !important;
-      page-break-inside: avoid !important;
-      break-inside: avoid !important;
+      break-after: page;
+      page-break-after: always;
+      break-inside: avoid;
     }
-
-    #invoice-box {
-      page-break-inside: avoid !important;
-      break-inside: avoid !important;
-    }
-
-    #invoice-footer {
-      margin-left: -10mm !important;
-      margin-right: -10mm !important;
-      flex-shrink: 0 !important;
-      page-break-inside: avoid !important;
-      break-inside: avoid !important;
+    .invoice-document .invoice-page:last-of-type {
+      break-after: auto;
+      page-break-after: auto;
     }
 
     * {

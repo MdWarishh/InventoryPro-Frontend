@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { toast } from 'sonner'
 import {
   Plus, Search, TrendingUp, Package,
   RefreshCw, Building2, IndianRupee, AlertTriangle, Wallet,
@@ -42,7 +43,10 @@ export default function DealersPage() {
   const { data: overviewStats, isLoading: statsLoading, refetch: refetchStats } = useQuery({
     queryKey: ['dealers-overview-stats', globalBranchId],
     queryFn: () => dealersService.getOverviewStats(globalBranchId || undefined),
-    staleTime: 2 * 60 * 1000,
+    // Product In Hand must reflect the latest invoices — never serve a cached figure.
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
   })
   const stats = overviewStats?.data
 
@@ -98,7 +102,8 @@ export default function DealersPage() {
     if (!deleteDealer) return
     setDeleteLoading(true)
     try {
-      await dealersService.delete(deleteDealer.id)
+      const res = await dealersService.delete(deleteDealer.id)
+      toast.success(res?.message || 'Dealer deleted.')
       setDeleteDealer(null)
       load()
       refetchStats()

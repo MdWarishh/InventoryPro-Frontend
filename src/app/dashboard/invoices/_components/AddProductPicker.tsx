@@ -14,7 +14,10 @@ interface Props {
 export default function AddProductPicker({ products, alreadyAddedKeys, onSelect, onClose }: Props) {
   const [search, setSearch] = useState('')
 
-  const filtered = products.filter(p => {
+  // Only products the dealer still has in hand. Sold-out ones stay in history but
+  // are never offered for a new sale.
+  const inStock = products.filter(p => (p.quantity ?? 0) > 0)
+  const filtered = inStock.filter(p => {
     const key = p.productId || p.productName
     if (alreadyAddedKeys.has(key)) return false
     if (!search.trim()) return true
@@ -48,11 +51,13 @@ export default function AddProductPicker({ products, alreadyAddedKeys, onSelect,
         <div className="overflow-y-auto flex-1 p-2">
           {filtered.length === 0 ? (
             <p className="text-center text-xs text-gray-400 py-8">
-              {products.length === 0 ? 'Is dealer ko koi product assign nahi hua.' : 'Sab products already add ho chuke hain.'}
+              {inStock.length === 0
+                ? 'This dealer has no products in hand.'
+                : search.trim() ? 'No matching product.' : 'All available products are already added.'}
             </p>
           ) : (
             filtered.map((p, i) => {
-              const availableCount = p.serials.filter(s => !s.billed).length
+              const availableCount = p.quantity ?? 0
               return (
                 <button
                   key={(p.productId ?? p.productName) + i}
@@ -70,7 +75,7 @@ export default function AddProductPicker({ products, alreadyAddedKeys, onSelect,
                     </p>
                     <p className="text-xs text-gray-400 mt-0.5">
                       {p.sku ? `${p.sku} · ` : ''}₹{p.sellingPrice} · GST {p.gstRate}%
-                      {p.hasSerialNumbers ? ` · ${availableCount} available` : ` · Balance: ${p.quantity}`}
+                      {` · ${availableCount} available`}
                     </p>
                   </div>
                   <Plus size={15} className="text-indigo-500 shrink-0" />

@@ -12,6 +12,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import type { ExpenseFilters, PaymentMethod } from '@/types/expenses.types'
+import { toLocalYMD } from '@/hooks/useExpenses'
 
 // ─── Month/Year Helpers ───────────────────────────────────────────────────────
 
@@ -43,8 +44,8 @@ function monthToDateRange(month: string, year: string) {
   const start = new Date(y, m, 1)
   const end = new Date(y, m + 1, 0)
   return {
-    startDate: start.toISOString().split('T')[0],
-    endDate: end.toISOString().split('T')[0],
+    startDate: toLocalYMD(start),
+    endDate: toLocalYMD(end),
   }
 }
 

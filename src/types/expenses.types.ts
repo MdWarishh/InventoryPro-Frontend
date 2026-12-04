@@ -13,6 +13,7 @@ export interface Expense {
   createdAt: string
   updatedAt: string
   createdByUser?: { id: string; name: string }
+  branch?: { id: string; name: string } | null
 }
 
 export interface ExpenseStats {
@@ -32,6 +33,7 @@ export interface ExpenseListRes {
     total: number
     page: number
     limit: number
+    pages?: number
   }
 }
 
@@ -58,9 +60,12 @@ export interface ExpenseFilters {
   page?: number
   limit?: number
   branchId?: string    // branch filter for SUPER_ADMIN
+  all?: boolean        // history: no date restriction (paginated)
+  search?: string
 }
 
 export interface StatsFilters {
+  all?: boolean
   month?: number
   year?: number
   startDate?: string

@@ -31,6 +31,6 @@ export interface NotificationResponse {
 }
 
 export interface SSEEvent {
-  type: 'connected' | 'notification' | 'low_stock' | 'meeting_reminder' | 'bulk_upload_complete'
+  type: 'connected' | 'notification' | 'low_stock' | 'meeting_reminder' | 'bulk_upload_complete' | 'inventory_changed'
   data?: Notification
 }

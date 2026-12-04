@@ -83,7 +83,7 @@ export const dealersService = {
 
   delete: async (id: string) => {
     const { data } = await apiClient.delete(`/dealers/${id}`, { timeout: 60000 })
-    return data as { message: string }
+    return data as { message: string; data?: { deactivated: boolean } }
   },
 
   createStockIn: async (id: string, d: CreateDealerStockInPayload) => {

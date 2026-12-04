@@ -326,19 +326,22 @@ const handleSubmit = async (e: React.FormEvent) => {
             </div>
           )}
 
-          {/* Serial Numbers Toggle */}
-          {/* <div className="flex items-center justify-between rounded-lg border border-border bg-muted/40 px-4 py-3">
-            <div>
-              <p className="text-sm font-medium text-foreground">Track Serial Numbers</p>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Each unit will require a unique serial number during stock in/out
-              </p>
+          {/* Serial Numbers Toggle — create only. Changing it on a product that already has
+              stock would desync serial records from quantities. Default stays ON (previous behaviour). */}
+          {!editProduct && (
+            <div className="flex items-center justify-between rounded-lg border border-border bg-muted/40 px-4 py-3">
+              <div>
+                <p className="text-sm font-medium text-foreground">Track Serial Numbers</p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Each unit needs a unique serial number at stock in / sale
+                </p>
+              </div>
+              <Switch
+                checked={!!form.hasSerialNumbers}
+                onCheckedChange={(v) => set('hasSerialNumbers', v)}
+              />
             </div>
-            <Switch
-              checked={!!form.hasSerialNumbers}
-              onCheckedChange={(v) => set('hasSerialNumbers', v)}
-            />
-          </div> */}
+          )}
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose} disabled={loading}>

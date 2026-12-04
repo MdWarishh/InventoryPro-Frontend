@@ -3,12 +3,8 @@
 import { useRouter } from 'next/navigation'
 import { Pencil, Trash2, Loader2, Building2, MoreVertical, Download, Eye, Tag, Check, X } from 'lucide-react'
 import { useState, useRef, useEffect, useCallback } from 'react'
-import { createRoot } from 'react-dom/client'
-import { getInvoiceById } from '@/services/invoice.service'
-import InvoiceDocument from './InvoiceDocument'
+import { downloadInvoicePDF } from '@/lib/invoicePdf'
 import type { Label } from '@/types/invoices.types'
-import html2canvas from 'html2canvas'
-  import jsPDF from 'jspdf'
 // ── WhatsApp SVG Icon ─────────────────────────────────────────────────────────
 function WhatsAppIcon({ size = 14 }: { size?: number }) {
   return (
@@ -103,73 +99,6 @@ Providing Better Hearing, Better Living 💙`
   window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank')
 }
 
-async function downloadInvoicePDF(invoiceId: string, invoiceNumber: string) {
-  if (typeof window === 'undefined') return
-
-  const invoice = await getInvoiceById(invoiceId)
-
- const container = document.createElement('div')
-  container.style.cssText =
-    'position:fixed;left:-9999px;top:0;width:794px;background:white;z-index:-9999;'
-  document.body.appendChild(container)
-
-  const root = createRoot(container)
-
-  await new Promise<void>(resolve => {
-    root.render(<InvoiceDocument invoice={invoice} />)
-    setTimeout(resolve, 700)
-  })
-
-  const el = container.querySelector('#invoice-root') as HTMLElement | null
-  if (!el) {
-    root.unmount()
-    document.body.removeChild(container)
-    alert('PDF generation failed. Please try again.')
-    return
-  }
-
-  // ── Exact single A4 page dimensions (210mm × 297mm @ 96dpi) ──────────────
-  
-  const PAGE_WIDTH_PX  = 794   // 210mm
-  const PAGE_HEIGHT_PX = 1123  // 297mm
-
-  el.style.width     = `${PAGE_WIDTH_PX}px`
-  el.style.height    = `${PAGE_HEIGHT_PX}px`
-  el.style.minHeight = `${PAGE_HEIGHT_PX}px`
-  el.style.maxHeight = `${PAGE_HEIGHT_PX}px`
-  el.style.overflow  = 'hidden'
-
-  const invoiceBox = el.querySelector('#invoice-box') as HTMLElement | null
-  if (invoiceBox) {
-    invoiceBox.style.overflow = 'hidden'
-  }
-
-  const footer = el.querySelector('#invoice-footer') as HTMLElement | null
-  if (footer) {
-    footer.style.marginLeft  = '0'
-    footer.style.marginRight = '0'
-    footer.style.flexShrink  = '0'
-  }
-
- const canvas = await html2canvas(el, {
-    scale: 2,
-    useCORS: true,
-    logging: false,
-    backgroundColor: '#ffffff',
-    width: PAGE_WIDTH_PX,
-    height: PAGE_HEIGHT_PX,
-    windowWidth: PAGE_WIDTH_PX,
-    windowHeight: PAGE_HEIGHT_PX,
-  })
-
-  const imgData = canvas.toDataURL('image/jpeg', 0.98)
-  const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' })
-  pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST')
-  pdf.save(`${invoiceNumber}.pdf`)
-
-  root.unmount()
-  document.body.removeChild(container)
-}
 
 // ── 3-dot Dropdown ────────────────────────────────────────────────────────────
 interface DropdownProps {

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
+import { useInventoryRefresh } from '@/hooks/useInventoryRefresh'
 import { Package, TrendingUp, AlertCircle, Plus, RefreshCw, BarChart3, Boxes, Undo2, History, Download } from 'lucide-react'
 import { dealersService } from '@/services/dealers.service'
 import type {
@@ -65,9 +66,9 @@ export default function StockSummaryTab({ dealerId, dealerName }: Props) {
   const [exportEnd, setExportEnd] = useState('')
   const [exporting, setExporting] = useState(false)
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (silent: boolean = false) => {
     try {
-      setLoading(true)
+      if (silent !== true) setLoading(true)
       setError(null)
       const res = await dealersService.getStockSummary(dealerId)
       setSummary(res.data.summary)
@@ -82,6 +83,8 @@ export default function StockSummaryTab({ dealerId, dealerName }: Props) {
   }, [dealerId])
 
   useEffect(() => { load() }, [load])
+  // Keep "in hand" figures live after invoices / returns (no manual refresh).
+  useInventoryRefresh(() => load(true), { dealerId })
 
   const handleGiveStock = async (data: CreateDealerStockInPayload) => {
     await dealersService.createStockIn(dealerId, data)
@@ -157,7 +160,7 @@ export default function StockSummaryTab({ dealerId, dealerName }: Props) {
       <div className="flex items-center gap-3 p-4 rounded-lg bg-destructive/10 text-destructive text-sm">
         <AlertCircle size={15} className="shrink-0" />
         <span className="flex-1">{error}</span>
-        <Button variant="ghost" size="sm" onClick={load} className="text-destructive hover:text-destructive shrink-0">
+        <Button variant="ghost" size="sm" onClick={() => load()} className="text-destructive hover:text-destructive shrink-0">
           Retry
         </Button>
       </div>
@@ -207,7 +210,7 @@ export default function StockSummaryTab({ dealerId, dealerName }: Props) {
 
           <Button
             variant="ghost" size="icon"
-            onClick={load}
+            onClick={() => load()}
             className="h-8 w-8 text-muted-foreground hover:text-foreground"
           >
             <RefreshCw className="w-3.5 h-3.5" />

@@ -57,6 +57,32 @@ export const bulkAssignLabel = async (
   return data.data
 }
 
+// GET /api/invoices/export — .xlsx of the invoices matching the current filters.
+// Branch scoping and cost visibility are enforced by the backend.
+export const exportInvoicesExcel = async (params: {
+  branchId?: string
+  search?: string
+  startDate?: string
+  endDate?: string
+  labelId?: string
+}): Promise<{ count: number; truncated: boolean }> => {
+  const res = await api.get('/invoices/export', { params, responseType: 'blob' })
+  const disposition = String(res.headers['content-disposition'] ?? '')
+  const name = /filename="?([^"]+)"?/.exec(disposition)?.[1] ?? `invoices-${new Date().toISOString().slice(0, 10)}.xlsx`
+  const url = URL.createObjectURL(res.data as Blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+  return {
+    count: Number(res.headers['x-export-count'] ?? 0),
+    truncated: String(res.headers['x-export-truncated']) === 'true',
+  }
+}
+
 // DELETE /api/invoices/:id
 export const deleteInvoice = async (id: string): Promise<void> => {
   await api.delete(`/invoices/${id}`)

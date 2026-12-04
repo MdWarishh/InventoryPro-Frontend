@@ -25,6 +25,7 @@ import { cn } from '@/lib/utils'
 import { Search, AlertTriangle } from 'lucide-react'
 import { useBranchFilter } from '@/hooks/useBranchFilter'
 import { useBranchStore } from '@/store/branch.store'
+import { useInventoryRefresh } from '@/hooks/useInventoryRefresh'
 
 type Tab = 'current' | 'in' | 'out'
 
@@ -96,6 +97,8 @@ export default function StockPage() {
     if (tab === 'in') loadHistory('in', histPage)
     if (tab === 'out') loadHistory('out', histPage)
   }, [tab, histPage, loadCurrent, loadHistory])
+
+  useInventoryRefresh(refreshAll)
 
   const filtered = currentStock.filter(s =>
     s.product?.name?.toLowerCase().includes(search.toLowerCase()) ||

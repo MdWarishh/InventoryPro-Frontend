@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useInventoryRefresh } from "@/hooks/useInventoryRefresh";
 import { useParams, useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -81,6 +82,8 @@ export default function DealerDetailPage() {
     load();
     loadGraph();
   }, [id]);
+  // Sales/stock figures in the graph cards refresh live (silently).
+  useInventoryRefresh(() => { loadGraph(); }, { dealerId: id as string });
 
   const handleUpdate = async (data: CreateDealerPayload) => {
     if (!dealer) return;

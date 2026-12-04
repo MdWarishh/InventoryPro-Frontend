@@ -1,5 +1,6 @@
 'use client'
 
+import { toast } from 'sonner'
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { Cpu } from 'lucide-react'
 import { serialService } from '@/services/serial.service'
@@ -86,8 +87,13 @@ export default function SerialNumbersPage() {
       // Refresh
       if (mode === 'search') runSearch(searchQuery)
       else runProductFetch(productSearch, status)
-    } catch (err) {
-      console.error(err)
+    } catch (err: any) {
+      // e.g. 409 when another click / tab already marked it — tell the user and
+      // show the current state instead of leaving a stale dialog open.
+      toast.error(err?.response?.data?.message || 'Failed to mark serial as damaged.')
+      setDamagedTarget(null)
+      if (mode === 'search') runSearch(searchQuery)
+      else runProductFetch(productSearch, status)
     } finally {
       setMarking(false)
     }

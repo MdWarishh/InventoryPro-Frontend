@@ -11,6 +11,16 @@ import type {
 } from '@/types/expenses.types'
 import { toast } from 'sonner'
 
+// ─── Date helpers ────────────────────────────────────────────────────────────
+// Format with LOCAL calendar fields. `toISOString()` converts to UTC first, which
+// in IST (UTC+5:30) shifts local midnight to the previous day — that moved every
+// month range one day back and hid the last day's expenses.
+export function toLocalYMD(d: Date) {
+  const mm = String(d.getMonth() + 1).padStart(2, '0')
+  const dd = String(d.getDate()).padStart(2, '0')
+  return `${d.getFullYear()}-${mm}-${dd}`
+}
+
 // ─── Current Month Range Helper ──────────────────────────────────────────────
 
 export function getCurrentMonthRange() {
@@ -18,8 +28,8 @@ export function getCurrentMonthRange() {
   const start = new Date(now.getFullYear(), now.getMonth(), 1)
   const end = new Date(now.getFullYear(), now.getMonth() + 1, 0)
   return {
-    startDate: start.toISOString().split('T')[0],
-    endDate: end.toISOString().split('T')[0],
+    startDate: toLocalYMD(start),
+    endDate: toLocalYMD(end),
     month: now.getMonth() + 1,
     year: now.getFullYear(),
   }
@@ -30,6 +40,7 @@ export function getCurrentMonthRange() {
 export function useExpenses(filters: ExpenseFilters = {}) {
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [total, setTotal] = useState(0)
+  const [pages, setPages] = useState(1)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -40,6 +51,7 @@ export function useExpenses(filters: ExpenseFilters = {}) {
       const res = await expensesService.getAll(filters)
       setExpenses(res.data.expenses)
       setTotal(res.data.total)
+      setPages(res.data.pages ?? 1)
     } catch {
       setError('Failed to load expenses.')
     } finally {
@@ -51,7 +63,7 @@ export function useExpenses(filters: ExpenseFilters = {}) {
     fetch()
   }, [fetch])
 
-  return { expenses, total, isLoading, error, refetch: fetch }
+  return { expenses, total, pages, isLoading, error, refetch: fetch }
 }
 
 // ─── useExpenseStats ─────────────────────────────────────────────────────────
@@ -138,8 +150,11 @@ export function useDeleteExpense(onSuccess?: () => void) {
       await expensesService.delete(id)
       toast.success('Expense deleted.')
       onSuccess?.()
-    } catch {
-      toast.error('Failed to delete expense.')
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        'Failed to delete expense.'
+      toast.error(msg)
     } finally {
       setDeletingId(null)
     }

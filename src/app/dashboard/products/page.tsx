@@ -166,6 +166,14 @@ export default function ProductsPage() {
           onBranchChange={(v) => { setLocalBranchId(v); setPage(1) }}
           lowStock={lowStock}
           onLowStockToggle={() => { setLowStock((v) => !v); setPage(1) }}
+          branchLocked={!!globalBranchId}
+          onClearAll={() => {
+            setSearch('')
+            setCategoryId('')
+            setLocalBranchId('')
+            setLowStock(false)
+            setPage(1)
+          }}
           categories={categories}
           // SUPER_ADMIN ko branches dropdown dikhao, agar sidebar se already select nahi hai
           branches={isSuperAdmin && !globalBranchId ? branches : []}
@@ -190,6 +198,7 @@ export default function ProductsPage() {
         }>
           <ProductsTable
             products={products}
+            showPurchasePrice={user?.role === 'SUPER_ADMIN' || user?.role === 'BRANCH_ADMIN'}
             onEdit={(p) => setEditProduct(p)}
             onDelete={(p) => setDeleteProduct(p)}
           />

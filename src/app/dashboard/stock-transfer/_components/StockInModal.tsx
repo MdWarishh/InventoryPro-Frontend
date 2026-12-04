@@ -64,9 +64,20 @@ export default function StockInModal({ open, editRecord, onClose, onSuccess }: P
   // ✅ FIX: selectedProduct alag state mein — products array re-fetch se independent
   const [selectedProduct, setSelectedProduct] = useState<ProductOption | null>(null)
 
-  const needsSerials = selectedProduct?.hasSerialNumbers ?? false
-  const qty = Number(form.quantity) || 0
-  const serialsComplete = !needsSerials || (qty > 0 && serialNumbers.length === qty)
+  // ── Serial model ──────────────────────────────────────────────────────────
+  // Create: serial products need exactly `qty` serials.
+  // Edit:   only this record's still-AVAILABLE serials are editable. Units that
+  //         were sold / given to a dealer / have no serial are "locked", and the
+  //         quantity is derived as locked + edited serials. Price/date edits never
+  //         require re-entering serials (this was the cause of the blocked edits).
+  const editAvailableCount = (editRecord?.serialNumbers ?? []).filter(s => s.status === 'AVAILABLE').length
+  const editIsSerialRecord = isEdit && (editRecord?.serialNumbers?.length ?? 0) > 0
+  const lockedUnits = isEdit ? Math.max(0, (editRecord?.quantity ?? 0) - editAvailableCount) : 0
+  const needsSerials = isEdit ? editIsSerialRecord : (selectedProduct?.hasSerialNumbers ?? false)
+  const qty = isEdit && editIsSerialRecord
+    ? lockedUnits + serialNumbers.length
+    : Number(form.quantity) || 0
+  const serialsComplete = !needsSerials || isEdit || (qty > 0 && serialNumbers.length === qty)
   const remaining = qty - serialNumbers.length
 
   // Load branches + dealers on open
@@ -184,7 +195,7 @@ export default function StockInModal({ open, editRecord, onClose, onSuccess }: P
     const val = serialInput.trim().toUpperCase()
     if (!val) return
     if (serialNumbers.includes(val)) { setError(`"${val}" already added`); return }
-    if (qty > 0 && serialNumbers.length >= qty) { setError(`Already have ${qty} serial(s). Increase qty first.`); return }
+    if (!isEdit && qty > 0 && serialNumbers.length >= qty) { setError(`Already have ${qty} serial(s). Increase qty first.`); return }
     setSerialNumbers(s => [...s, val])
     setSerialInput('')
     setError('')
@@ -192,14 +203,22 @@ export default function StockInModal({ open, editRecord, onClose, onSuccess }: P
   }
 
   const removeSerial = (sn: string) => setSerialNumbers(s => s.filter(x => x !== sn))
+  // Edit a serial: move it back into the input so it can be corrected and re-added.
+  const editSerial = (sn: string) => {
+    setSerialNumbers(s => s.filter(x => x !== sn))
+    setSerialInput(sn)
+    serialInputRef.current?.focus()
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
-    if (needsSerials) {
+    if (needsSerials && !isEdit) {
       if (qty === 0) { setError('Enter a quantity first.'); return }
       if (serialNumbers.length !== qty) { setError(`Need exactly ${qty} serial(s). You have ${serialNumbers.length}.`); return }
     }
+    if (isEdit && qty <= 0) { setError('Quantity must be at least 1. Delete the record instead.'); return }
+    if (serialInput.trim()) { setError('Press "Add" for the serial number you typed, or clear it.'); return }
     try {
       setLoading(true)
       if (isEdit && editRecord) {
@@ -211,7 +230,7 @@ export default function StockInModal({ open, editRecord, onClose, onSuccess }: P
           sourceNote:    form.sourceNote || undefined,
           referenceNo:   form.referenceNo || undefined,
           date:          form.date || undefined,
-          serialNumbers: needsSerials ? serialNumbers : undefined,
+          serialNumbers: editIsSerialRecord ? serialNumbers : undefined,
         })
       } else {
         await stockService.stockIn({
@@ -330,8 +349,15 @@ export default function StockInModal({ open, editRecord, onClose, onSuccess }: P
 
               <div className="space-y-1.5">
                 <Label>Quantity <span className="text-destructive">*</span></Label>
-                <Input type="number" min="1" placeholder="0" value={form.quantity}
+                <Input type="number" min="1" placeholder="0"
+                  value={isEdit && editIsSerialRecord ? String(qty) : form.quantity}
+                  disabled={isEdit && editIsSerialRecord}
                   onChange={e => set('quantity', e.target.value)} required />
+                {isEdit && editIsSerialRecord && (
+                  <p className="text-[11px] text-muted-foreground">
+                    {lockedUnits > 0 ? `${lockedUnits} locked (sold / with dealer) + ` : ''}{serialNumbers.length} serial(s)
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1.5">
@@ -353,7 +379,7 @@ export default function StockInModal({ open, editRecord, onClose, onSuccess }: P
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
                   <Hash className="w-4 h-4 text-primary" />
-                  Serial Numbers {isEdit ? '' : 'Required'}
+                  Serial Numbers {isEdit ? '(unsold — editable)' : 'Required'}
                 </div>
                 <Badge
                   variant="secondary"
@@ -365,22 +391,22 @@ export default function StockInModal({ open, editRecord, onClose, onSuccess }: P
                       : ''
                   )}
                 >
-                  {serialNumbers.length}/{qty || '?'}
+                  {isEdit ? serialNumbers.length : `${serialNumbers.length}/${qty || '?'}`}
                 </Badge>
               </div>
 
               <div className="flex gap-2">
                 <Input
                   ref={serialInputRef}
-                  placeholder={qty === 0 ? 'Set quantity first…' : `Add serial #${serialNumbers.length + 1} of ${qty}…`}
+                  placeholder={isEdit ? 'Add or correct a serial number…' : qty === 0 ? 'Set quantity first…' : `Add serial #${serialNumbers.length + 1} of ${qty}…`}
                   value={serialInput}
                   onChange={e => { setSerialInput(e.target.value); setError('') }}
                   onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addSerial() } }}
-                  disabled={qty === 0}
+                  disabled={!isEdit && qty === 0}
                   className="font-mono uppercase"
                 />
                 <Button type="button" variant="secondary" onClick={addSerial}
-                  disabled={qty === 0 || !serialInput.trim()}>
+                  disabled={(!isEdit && qty === 0) || !serialInput.trim()}>
                   Add
                 </Button>
               </div>
@@ -391,7 +417,11 @@ export default function StockInModal({ open, editRecord, onClose, onSuccess }: P
                     <span key={sn}
                       className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-background border border-border text-xs font-mono">
                       <span className="text-muted-foreground">{i + 1}.</span>
-                      {sn}
+                      {isEdit ? (
+                        <button type="button" onClick={() => editSerial(sn)} title="Click to edit" className="hover:text-primary hover:underline">
+                          {sn}
+                        </button>
+                      ) : sn}
                       <button type="button" onClick={() => removeSerial(sn)}
                         className="text-muted-foreground hover:text-destructive transition-colors">
                         <X className="w-3 h-3" />
@@ -401,14 +431,14 @@ export default function StockInModal({ open, editRecord, onClose, onSuccess }: P
                 </div>
               )}
 
-              {qty > 0 && serialNumbers.length < qty && (
+              {!isEdit && qty > 0 && serialNumbers.length < qty && (
                 <p className="text-xs text-muted-foreground">
                   {remaining === qty
                     ? `Add ${qty} serial number${qty > 1 ? 's' : ''} to continue`
                     : `${remaining} more serial${remaining > 1 ? 's' : ''} needed`}
                 </p>
               )}
-              {qty > 0 && serialNumbers.length === qty && (
+              {!isEdit && qty > 0 && serialNumbers.length === qty && (
                 <p className="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   All {qty} serial numbers added

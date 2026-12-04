@@ -2,9 +2,11 @@
 
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { useRouter, useParams } from 'next/navigation'
-import { getInvoiceById, updateInvoice } from '@/services/invoice.service'
+import { getInvoiceById, updateInvoice, getProductsInStock } from '@/services/invoice.service'
+import { useQueryClient } from '@tanstack/react-query'
+import { broadcastInventoryChanged } from '@/hooks/useInventoryRefresh'
+import { newUid, endOfMonthYMD, isoToYMD, moveIndex, useRowReorder, RowReorderControls } from '../../_components/invoiceLineUtils'
 import type { CreateInvoicePayload, Invoice } from '@/types/invoices.types'
-import { productsService } from '@/services/products.service'
 import { serialService } from '@/services/serial.service'
 import { dealersService } from '@/services/dealers.service'
 import { useAuthStore } from '@/store/auth.store'
@@ -20,6 +22,8 @@ import AddProductPicker from '../../_components/AddProductPicker'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface LineItem {
+  uid?: string                 // stable React key — survives reordering
+  maxQty?: number              // available stock for a newly added row
   productId: string | null     // null = manual/historical free-text dealer product
   productName: string
   sku: string
@@ -84,6 +88,8 @@ export default function EditInvoicePage() {
   const [notes,    setNotes]    = useState('')
 
   const [items, setItems] = useState<LineItem[]>([emptyItem()])
+  const [dueDate, setDueDate] = useState('')
+  const queryClient = useQueryClient()
 
   // ── Product search state (normal-invoice mode only) ──────────────────────
   const [productSearch,  setProductSearch]  = useState<string[]>([''])
@@ -151,6 +157,8 @@ const [invoiceNumber, setInvoiceNumber] = useState('')
         if (inv.date) {
           setDate(new Date(inv.date).toISOString().split('T')[0])
         }
+        // Keep the saved due date; older invoices (none saved) default to month end.
+        setDueDate(inv.dueDate ? isoToYMD(inv.dueDate) : endOfMonthYMD(isoToYMD(inv.date) || new Date().toISOString().slice(0, 10)))
 
         const dealerMode = !!inv.dealerId
 setIsDealerInvoice(dealerMode)
@@ -257,6 +265,8 @@ const handleAddProductFromPicker = (p: AssignedProduct) => {
     }))
 
   const newItem: LineItem = {
+    uid: newUid(),
+    maxQty: p.quantity,
     productId: p.productId ?? null,
     productName: p.productName,
     sku: p.sku ?? '',
@@ -449,14 +459,15 @@ const prefillDealerItems = async (inv: Invoice) => {
   const fetchProducts = useCallback(async (query: string, idx: number) => {
     setDropLoading(prev => { const n = [...prev]; n[idx] = true; return n })
     try {
-      const res = await productsService.getAll({ search: query || undefined, limit: 20 })
-      setProductResults(prev => { const n = [...prev]; n[idx] = res.products ?? []; return n })
+      // Same rule as create: only products with available stock in this invoice's branch.
+      const res = await getProductsInStock({ search: query || undefined, branchId: invoice?.branchId ?? user?.branchId ?? undefined })
+      setProductResults(prev => { const n = [...prev]; n[idx] = (res ?? []) as unknown as Product[]; return n })
     } catch {
       setProductResults(prev => { const n = [...prev]; n[idx] = []; return n })
     } finally {
       setDropLoading(prev => { const n = [...prev]; n[idx] = false; return n })
     }
-  }, [])
+  }, [invoice?.branchId, user?.branchId])
 
   const handleSearchChange = (idx: number, val: string) => {
     setProductSearch(prev => { const n = [...prev]; n[idx] = val; return n })
@@ -467,9 +478,8 @@ const prefillDealerItems = async (inv: Invoice) => {
 
   const handleFocus = (idx: number) => {
     setShowDropdown(prev => { const n = [...prev]; n[idx] = true; return n })
-    if ((productResults[idx] ?? []).length === 0) {
-      fetchProducts(productSearch[idx] ?? '', idx)
-    }
+    // Always refetch so sold-out products never linger in the list.
+    fetchProducts(productSearch[idx] ?? '', idx)
   }
 
   const handleBlur = (idx: number) => {
@@ -495,6 +505,7 @@ const prefillDealerItems = async (inv: Invoice) => {
         availableSerials: [],
         showSerials: product.hasSerialNumbers,
         serialsLoading: product.hasSerialNumbers,
+        maxQty: ((product as any).currentStock ?? 0) + (originalQtyByProduct[product.id] ?? 0),
       }
       return n
     })
@@ -506,7 +517,10 @@ const prefillDealerItems = async (inv: Invoice) => {
         const serials = await serialService.getAvailable(product.id, user?.branchId ?? undefined)
         setItems(prev => {
           const n = [...prev]
-          n[idx] = { ...n[idx], availableSerials: serials, serialsLoading: false }
+          // No serial records for this stock (legacy / bulk upload): sell by quantity.
+          n[idx] = serials.length
+            ? { ...n[idx], availableSerials: serials, serialsLoading: false }
+            : { ...n[idx], availableSerials: [], serialsLoading: false, hasSerialNumbers: false, showSerials: false }
           return n
         })
       } catch {
@@ -552,6 +566,25 @@ const addManualRow = () => {
   setDropLoading(p => [...p, false])
 }
 
+  // Units of each product already on this (normal) invoice — they are released
+  // back to stock when the edit is saved, so they count as available here.
+  const originalQtyByProduct: Record<string, number> = {}
+  if (invoice && !invoice.dealerId) {
+    for (const so of invoice.stockOuts) {
+      if (so.productId) originalQtyByProduct[so.productId] = (originalQtyByProduct[so.productId] ?? 0) + so.quantity
+    }
+  }
+
+  const withUid = (it: LineItem): LineItem => (it.uid ? it : { ...it, uid: newUid() })
+  const moveRow = (from: number, to: number) => {
+    setItems(p => moveIndex(p.map(withUid), from, to))
+    setProductSearch(p => moveIndex(p, from, to))
+    setProductResults(p => moveIndex(p, from, to))
+    setShowDropdown(p => moveIndex(p, from, to))
+    setDropLoading(p => moveIndex(p, from, to))
+  }
+  const { rowProps, handleProps } = useRowReorder(moveRow)
+
   const removeRow = (idx: number) => {
   if (items.length === 1) return
   setItems(p => p.filter((_, i) => i !== idx))
@@ -565,6 +598,10 @@ const updateItem = (idx: number, field: keyof LineItem, val: number | string) =>
   setItems(prev => {
     const n = [...prev]
     const item: any = { ...n[idx], [field]: val }
+
+    if (field === 'quantity' && !item.hasSerialNumbers && item.maxQty != null && !item.isManualProduct) {
+      item.quantity = Math.min(Math.max(0, Math.floor(Number(val)) || 0), item.maxQty)
+    }
 
     if (field === 'quantity' && item.hasSerialNumbers && !item.isManualProduct) {
       const qty = Math.max(0, Math.floor(Number(val)))
@@ -589,6 +626,8 @@ const updateItem = (idx: number, field: keyof LineItem, val: number | string) =>
   const handleSubmit = async () => {
     setError('')
     if (!customerName.trim()) { setError('Customer name is required.'); return }
+    if (!items.length) { setError('Add at least one item.'); return }
+    if (dueDate && dueDate < date) { setError('Due date cannot be earlier than the invoice date.'); return }
 
     for (const it of items) {
       if (it.isManualProduct) {
@@ -616,6 +655,7 @@ const updateItem = (idx: number, field: keyof LineItem, val: number | string) =>
   customerName, customerPhone, customerEmail, customerAddress,
   customerGST: customerGST || undefined,
   date, discount,
+  ...(dueDate && { dueDate }),
   notes: notes || undefined,
   paymentMode,
   ...(selectedDealerId && { dealerId: selectedDealerId }),
@@ -631,6 +671,7 @@ const updateItem = (idx: number, field: keyof LineItem, val: number | string) =>
   })),
 }
       await updateInvoice(id, payload)
+      broadcastInventoryChanged(queryClient, { branchId: payload.branchId, dealerId: selectedDealerId || invoice?.dealerId || null, reason: 'invoice_updated' })
       router.push(`/dashboard/invoices/${id}`)
     } catch (e: any) {
       setError(e?.response?.data?.message ?? 'Failed to update invoice.')
@@ -737,6 +778,11 @@ const updateItem = (idx: number, field: keyof LineItem, val: number | string) =>
       <input type="date" value={date} onChange={e => setDate(e.target.value)} className={inputCls} />
     </div>
     <div className="w-52">
+      <label className="block text-xs font-medium text-gray-500 mb-1">Due Date <span className="text-gray-400 font-normal">(payment)</span></label>
+      <input type="date" value={dueDate} min={date} onChange={e => setDueDate(e.target.value)}
+        className={`${inputCls} ${dueDate && dueDate < date ? 'border-red-400 ring-1 ring-red-300' : ''}`} />
+    </div>
+    <div className="w-52">
       <label className="block text-xs font-medium text-gray-500 mb-1">Invoice Number</label>
       <input value={invoiceNumber} onChange={e => setInvoiceNumber(e.target.value)} className={inputCls} />
     </div>
@@ -786,13 +832,16 @@ const updateItem = (idx: number, field: keyof LineItem, val: number | string) =>
 
             <div className="space-y-3">
               {items.map((item, idx) => (
-                <div key={idx} className="border border-gray-100 dark:border-gray-800 rounded-xl overflow-visible">
+                <div key={item.uid ?? `row-${idx}`} data-line-row {...rowProps(idx)}
+                  className="border border-gray-100 dark:border-gray-800 rounded-xl overflow-visible transition-colors
+                    data-[drag-over=true]:border-indigo-400 data-[drag-over=true]:bg-indigo-50/40 dark:data-[drag-over=true]:bg-indigo-900/10">
 
                   {/* Row */}
                   <div
                     className="grid gap-3 p-3 items-start"
-                   style={{ gridTemplateColumns: '1fr 70px 90px 110px 70px 100px 36px' }}
+                   style={{ gridTemplateColumns: '24px 1fr 70px 90px 110px 70px 100px 36px' }}
                   >
+                    <RowReorderControls index={idx} count={items.length} onMove={moveRow} handleProps={handleProps(idx)} />
                     {/* Product */}
                     <div>
                       <label className="block text-xs font-medium text-gray-400 mb-1">
@@ -830,6 +879,7 @@ const updateItem = (idx: number, field: keyof LineItem, val: number | string) =>
                             onFocus={() => handleFocus(idx)}
                             onBlur={() => handleBlur(idx)}
                             placeholder="Search product..."
+                            autoComplete="off"
                             className={`${inputCls} pl-8`}
                           />
                           {showDropdown[idx] && (
@@ -842,7 +892,9 @@ const updateItem = (idx: number, field: keyof LineItem, val: number | string) =>
                               ) : (productResults[idx] ?? []).length === 0 ? (
                                 <div className="px-3 py-4 text-xs text-gray-400 text-center">No products found</div>
                               ) : (
-                                (productResults[idx] ?? []).map(p => (
+                                (productResults[idx] ?? [])
+                                  .filter(p => !items.some((it, j) => j !== idx && it.productId === p.id))
+                                  .map(p => (
                                   <div
                                     key={p.id}
                                     onMouseDown={() => selectProduct(idx, p)}
@@ -859,7 +911,10 @@ const updateItem = (idx: number, field: keyof LineItem, val: number | string) =>
                                       )}
                                     </div>
                                     <div className="text-xs text-gray-400 mt-0.5">
-                                      {p.sku} · ₹{fmt(p.sellingPrice ?? 0)} · GST {p.gstRate}%
+                                      {p.sku} · ₹{fmt(p.sellingPrice ?? 0)} ·{' '}
+                                      <span className="text-emerald-600 font-semibold">
+                                        {((p as any).currentStock ?? 0) + (originalQtyByProduct[p.id] ?? 0)} available
+                                      </span>
                                     </div>
                                   </div>
                                 ))
@@ -878,6 +933,7 @@ const updateItem = (idx: number, field: keyof LineItem, val: number | string) =>
                       <label className="block text-xs font-medium text-gray-400 mb-1">Qty</label>
                       <input
                         type="number" min={1}
+                        max={item.maxQty ?? undefined}
                         value={item.quantity}
                         disabled={item.hasSerialNumbers && !item.isManualProduct}
                         onChange={e => updateItem(idx, 'quantity', Number(e.target.value))}

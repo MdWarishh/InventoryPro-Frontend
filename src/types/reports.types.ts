@@ -13,6 +13,7 @@ export interface DashboardStats {
   todaySales: { amount: number; count: number }
   monthSales: { amount: number; count: number }
   totalProducts: number
+  productsInStock?: number
   recentStockIns: RecentStock[]
   recentStockOuts: RecentStock[]
   totalRevenue: number

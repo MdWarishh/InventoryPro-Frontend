@@ -2,19 +2,18 @@
 
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import { createRoot } from 'react-dom/client'
 import { createPortal } from 'react-dom'
 import {
   FileText, Plus, AlertCircle, Loader2, Eye,
   IndianRupee, TrendingUp, Receipt, ArrowUpRight,
   MoreVertical, Download, Pencil, Trash2, CalendarDays, X,
 } from 'lucide-react'
-import { getAllInvoices, getInvoiceById, deleteInvoice } from '@/services/invoice.service'
+import { getAllInvoices, deleteInvoice } from '@/services/invoice.service'
 import { dealersService } from '@/services/dealers.service'
 import type { Dealer, MainInvoice } from '@/types/dealers.types'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import InvoiceDocument from '../../invoices/_components/InvoiceDocument'
+import { downloadInvoicePDF } from '@/lib/invoicePdf'
 
 interface InvoicesTabProps {
   dealerId?: string
@@ -70,59 +69,6 @@ Providing Better Hearing, Better Living 💙`
   window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank')
 }
 
-async function downloadInvoicePDF(invoiceId: string, invoiceNumber: string) {
-  if (typeof window === 'undefined') return
-
-  const invoice = await getInvoiceById(invoiceId)
-
-  const container = document.createElement('div')
-  container.style.cssText =
-    'position:fixed;left:-9999px;top:0;width:794px;background:white;z-index:-9999;visibility:hidden;'
-  document.body.appendChild(container)
-
-  const root = createRoot(container)
-
-  await new Promise<void>(resolve => {
-    root.render(<InvoiceDocument invoice={invoice} />)
-    setTimeout(resolve, 700)
-  })
-
-  const el = container.querySelector('#invoice-root') as HTMLElement | null
-  if (!el) {
-    root.unmount()
-    document.body.removeChild(container)
-    alert('PDF generation failed. Please try again.')
-    return
-  }
-
-  const footer = el.querySelector('#invoice-footer') as HTMLElement | null
-  if (footer) {
-    footer.style.marginLeft = '0'
-    footer.style.marginRight = '0'
-  }
-
-  const html2pdf = (await import('html2pdf.js')).default
-  await html2pdf()
-    .set({
-      margin: 0,
-      filename: `${invoiceNumber}.pdf`,
-      image: { type: 'jpeg', quality: 0.98 },
-      html2canvas: {
-        scale: 2,
-        useCORS: true,
-        logging: false,
-        backgroundColor: '#ffffff',
-        width: 794,
-      },
-      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-      pagebreak: { mode: ['avoid-all', 'css', 'legacy'] },
-    })
-    .from(el)
-    .save()
-
-  root.unmount()
-  document.body.removeChild(container)
-}
 
 // ─── Component ────────────────────────────────────────────────────────────────
 export default function InvoicesTab({ dealerId: dealerIdProp, dealer }: InvoicesTabProps) {

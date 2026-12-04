@@ -17,6 +17,8 @@ import { Package, Pencil, Trash2, Eye } from 'lucide-react'
 import { toast } from 'sonner'
 import { stockService } from '@/services/stock-transfer.service'
 import StockRecordViewDialog from './StockRecordViewDialog'
+import PurchasePriceDialog from './PurchasePriceDialog'
+import { useAuth } from '@/hooks/useAuth'
 
 const fmt = (n: number) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n)
@@ -35,6 +37,9 @@ export default function StockInHistoryTable({ items, fetching, onEdit, onDeleteS
   const queryClient = useQueryClient()
   const [deleteTarget, setDeleteTarget] = useState<StockInRecord | null>(null)
   const [viewTarget, setViewTarget] = useState<StockInRecord | null>(null)   // ✅ ADD
+  const [priceTarget, setPriceTarget] = useState<StockInRecord | null>(null)
+  const { isSuperAdmin, isBranchAdmin } = useAuth()
+  const canEditPrice = isSuperAdmin || isBranchAdmin
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => stockService.deleteStockIn(id),
@@ -113,8 +118,19 @@ export default function StockInHistoryTable({ items, fetching, onEdit, onDeleteS
                   +{r.quantity}
                 </Badge>
               </TableCell>
-              <TableCell className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+              <TableCell className="text-sm font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
                 {fmt(r.purchasePrice)}
+                {canEditPrice && r.product && (
+                  <button
+                    type="button"
+                    onClick={() => setPriceTarget(r)}
+                    title="Set a new purchase price from a date onward (past records stay unchanged)"
+                    className="ml-1.5 inline-flex items-center align-middle p-1 rounded text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
+                  >
+                    <Pencil className="w-3 h-3" />
+                    <span className="sr-only">Edit purchase price</span>
+                  </button>
+                )}
               </TableCell>
               <TableCell className="text-sm text-muted-foreground">
                 {r.dealer?.name || <span className="text-border">—</span>}
@@ -184,6 +200,16 @@ export default function StockInHistoryTable({ items, fetching, onEdit, onDeleteS
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <PurchasePriceDialog
+        open={!!priceTarget}
+        onClose={() => setPriceTarget(null)}
+        onSaved={onDeleteSuccess}
+        product={priceTarget?.product ? { id: priceTarget.product.id, name: priceTarget.product.name } : null}
+        branchId={priceTarget?.branchId}
+        currentPrice={priceTarget?.purchasePrice}
+        currentMrp={priceTarget?.mrp}
+      />
     </>
   )
 }

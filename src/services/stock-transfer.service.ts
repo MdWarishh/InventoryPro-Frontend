@@ -30,6 +30,17 @@ export interface ProductInStock {
   category?: { id: string; name: string; color?: string }
 }
 
+export interface PriceHistoryEntry {
+  id: string
+  productId: string
+  purchasePrice: number
+  mrp?: number | null
+  effectiveFrom: string
+  source: 'STOCK_IN' | 'MANUAL_EDIT' | 'STOCK_IN_EDIT' | string
+  note?: string | null
+  createdAt: string
+}
+
 export const stockService = {
   stockIn: async (payload: StockInPayload): Promise<StockInRecord> => {
     const { data } = await api.post('/stock/in', payload)
@@ -76,6 +87,19 @@ export const stockService = {
       items: Array.isArray(data.data) ? data.data : [],
       pagination: data.pagination ?? { total: 0, page: 1, limit: 20, pages: 0 },
     }
+  },
+
+  // ── Purchase price versioning (admins) ────────────────────────────────────
+  setPurchasePrice: async (payload: {
+    productId: string; purchasePrice: number; mrp?: number; effectiveFrom: string; note?: string; branchId?: string
+  }) => {
+    const { data } = await api.post('/stock/price-history', payload)
+    return data.data as { product: { id: string; name: string; purchasePrice: number; mrp: number }; history: PriceHistoryEntry[] }
+  },
+
+  getPriceHistory: async (productId: string) => {
+    const { data } = await api.get(`/stock/price-history/${productId}`)
+    return data.data as { product: { id: string; name: string; purchasePrice: number; mrp: number }; history: PriceHistoryEntry[] }
   },
 
   transferStock: async (payload: TransferStockPayload): Promise<void> => {

@@ -127,7 +127,8 @@ const resetToCurrentMonth = () => {
   } = useQuery({
     queryKey: ['dashboard-stats', globalBranchId],
   queryFn: () => reportsService.getDashboard({ branchId: globalBranchId || undefined }),
-    staleTime: 2 * 60 * 1000,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
   })
 
 const { data: salesReport, isLoading: salesLoading } = useQuery({
@@ -274,7 +275,7 @@ const totalCategoryUnits = useMemo(
         <StatCard
           title="Total Products"
           value={stats?.totalProducts ?? 0}
-          sub={`${(stats?.totalStock ?? 0).toLocaleString('en-IN')} units`}
+          sub={`${(stats?.productsInStock ?? 0).toLocaleString('en-IN')} in stock · ${(stats?.totalStock ?? 0).toLocaleString('en-IN')} units`}
           icon={<Package className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />}
           iconBg="bg-indigo-100 dark:bg-indigo-950/40"
           accent="border-l-indigo-400"

@@ -30,6 +30,10 @@ interface ProductsFiltersProps {
   onLowStockToggle: () => void
   categories: Category[]
   branches: Branch[]
+  /** Branch chosen from the sidebar — not clearable from this bar. */
+  branchLocked?: boolean
+  /** Resets every filter on the page, including search. */
+  onClearAll: () => void
 }
 
 export default function ProductsFilters({
@@ -43,14 +47,11 @@ export default function ProductsFilters({
   onLowStockToggle,
   categories,
   branches,
+  branchLocked = false,
+  onClearAll,
 }: ProductsFiltersProps) {
-  const hasActiveFilters = categoryId || branchId || lowStock
-
-  const clearAll = () => {
-    onCategoryChange('')
-    onBranchChange('')
-    if (lowStock) onLowStockToggle()
-  }
+  // Search counts as a filter too; a sidebar-locked branch does not (it can't be cleared here).
+  const hasActiveFilters = !!(search || categoryId || (!branchLocked && branchId) || lowStock)
 
   return (
     <div className="rounded-xl border border-border bg-card px-4 py-3 flex flex-wrap items-center gap-3">
@@ -61,6 +62,7 @@ export default function ProductsFilters({
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder="Search by name or SKU..."
+          autoComplete="off"
           className="pl-9 bg-background"
         />
       </div>
@@ -121,7 +123,7 @@ export default function ProductsFilters({
         <Button
           variant="ghost"
           size="sm"
-          onClick={clearAll}
+          onClick={onClearAll}
           className="gap-1.5 text-muted-foreground hover:text-foreground"
         >
           <X className="w-3.5 h-3.5" />

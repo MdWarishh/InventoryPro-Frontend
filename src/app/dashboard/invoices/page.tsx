@@ -2,14 +2,15 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { getAllInvoices, deleteInvoice, bulkAssignLabel } from '@/services/invoice.service'
+import { getAllInvoices, deleteInvoice, bulkAssignLabel, exportInvoicesExcel } from '@/services/invoice.service'
+import { toast } from 'sonner'
 import { getAllLabels } from '@/services/labels.service'
 import type { Invoice, Label } from '@/types/invoices.types'
 import InvoiceTable from './_components/InvoiceTable'
 import { useBranchFilter } from '@/hooks/useBranchFilter'
 import { useBranchStore } from '@/store/branch.store'
 import {
-  Plus, Search, FileText, ChevronLeft, ChevronRight, RefreshCw, X as XIcon,
+  Plus, Search, FileText, ChevronLeft, ChevronRight, RefreshCw, X as XIcon, FileSpreadsheet, Loader2,
 } from 'lucide-react'
 import LabelFilterDropdown from './_components/LabelFilterDropdown'
 
@@ -104,6 +105,24 @@ export default function InvoicesPage() {
     setLabelId('')
   }, [globalBranchId])
 
+  const [exporting, setExporting] = useState(false)
+  const handleExport = async () => {
+    setExporting(true)
+    try {
+      // Same filters as the list on screen.
+      const { count, truncated } = await exportInvoicesExcel({
+        search: search || undefined, startDate: startDate || undefined, endDate: endDate || undefined,
+        branchId: globalBranchId || undefined, labelId: labelId || undefined,
+      })
+      if (truncated) toast.warning(`Exported the latest ${count} invoices (limit reached). Narrow the date range for the rest.`)
+      else toast.success(`Exported ${count} invoice${count === 1 ? '' : 's'}.`)
+    } catch {
+      toast.error('Export failed. Please try again.')
+    } finally {
+      setExporting(false)
+    }
+  }
+
   const handleSearch = () => { setSearch(searchInput); setPage(1) }
   const handleReset  = () => {
     setSearch(''); setSearchInput('')
@@ -189,12 +208,23 @@ export default function InvoicesPage() {
               )}
             </p>
           </div>
-          <button
-            onClick={() => router.push('/dashboard/invoices/create')}
-            className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium transition-colors"
-          >
-            <Plus size={16} /> New Invoice
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleExport}
+              disabled={exporting}
+              title="Export invoices matching the current filters to Excel"
+              className="flex items-center gap-2 px-4 py-2 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 rounded-lg text-sm font-medium transition-colors disabled:opacity-60"
+            >
+              {exporting ? <Loader2 size={16} className="animate-spin" /> : <FileSpreadsheet size={16} />}
+              <span className="hidden sm:inline">{exporting ? 'Exporting…' : 'Export to Excel'}</span>
+            </button>
+            <button
+              onClick={() => router.push('/dashboard/invoices/create')}
+              className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium transition-colors"
+            >
+              <Plus size={16} /> New Invoice
+            </button>
+          </div>
         </div>
 
         {/* Filters */}

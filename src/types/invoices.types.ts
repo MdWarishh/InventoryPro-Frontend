@@ -6,7 +6,9 @@ export interface StockOut {
   mrp?: number | null   
   quantity: number
   sellingPrice: number
-  gstRate?: number   
+  gstRate?: number
+  lineOrder?: number
+  purchasePrice?: number | null      // cost snapshot at sale time (admins only)
    manualSerialNumbers?: string[]                        
   manualConsumption?: { histId: string; sn: string }[]
   product: {
@@ -59,6 +61,7 @@ export interface Invoice {
   invoiceNumber: string
   branchId: string
   date: string
+  dueDate?: string | null
   createdAt: string
   customerName: string
   customerPhone?: string
@@ -128,6 +131,8 @@ export interface CreateInvoicePayload {
   customerAddress?: string
   customerGST?: string
   date?: string
+  dueDate?: string
+  clientRequestId?: string
   discount?: number
   notes?: string
   terms?: string

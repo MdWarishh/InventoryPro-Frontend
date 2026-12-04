@@ -29,9 +29,9 @@ export default function DeleteConfirmModal({ dealer, onConfirm, onClose, loading
               <AlertTriangle className="w-4 h-4 text-destructive" />
             </div>
             <div>
-              <DialogTitle className="text-base">Delete Dealer Permanently</DialogTitle>
+              <DialogTitle className="text-base">Delete Dealer</DialogTitle>
               <DialogDescription className="text-xs mt-0.5">
-                This action cannot be undone
+                Financial records are always preserved
               </DialogDescription>
             </div>
           </div>
@@ -39,20 +39,17 @@ export default function DeleteConfirmModal({ dealer, onConfirm, onClose, loading
 
         <div className="text-sm text-muted-foreground space-y-2.5">
           <p>
-            Are you sure you want to permanently delete{' '}
+            Are you sure you want to delete{' '}
             <span className="font-semibold text-foreground">{dealer?.name}</span>?
           </p>
           <div className="rounded-lg border bg-muted/40 px-3 py-2.5 space-y-1.5">
-            <p className="text-xs font-semibold text-foreground">This will also:</p>
+            <p className="text-xs font-semibold text-foreground">What happens:</p>
             <ul className="text-xs space-y-1 list-disc pl-4">
-              <li>Return all stock given to this dealer back to your inventory</li>
-              <li>Remove all sales recorded against this dealer</li>
-              <li>Delete all invoices generated for this dealer</li>
+              <li>If the dealer has any stock, sales or invoices, it is <span className="font-medium text-foreground">deactivated</span> instead — all invoices, stock movements and serial history are kept.</li>
+              <li>A dealer with no history at all is removed permanently.</li>
+              <li>Stock currently with the dealer is not returned automatically — record a sales return first if needed.</li>
             </ul>
           </div>
-          <p className="text-xs font-medium text-destructive">
-            This data cannot be recovered once deleted.
-          </p>
         </div>
 
         <DialogFooter className="gap-2 sm:gap-2">
@@ -71,7 +68,7 @@ export default function DeleteConfirmModal({ dealer, onConfirm, onClose, loading
                 Deleting...
               </>
             ) : (
-              'Yes, Delete Permanently'
+              'Yes, Delete'
             )}
           </Button>
         </DialogFooter>

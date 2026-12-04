@@ -1,4 +1,6 @@
 import { useEffect, useRef } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { broadcastInventoryChanged, type InventoryChangedDetail } from '@/hooks/useInventoryRefresh'
 import { useAuthStore } from '@/store/auth.store'
 import { useNotificationStore } from '@/store/notification.store'
 import { tokenStorage } from '@/lib/axios'
@@ -12,6 +14,7 @@ import type { SSEEvent, Notification } from '@/types/notifications.types'
 export function useSSE() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
   const addNotification = useNotificationStore((s) => s.addNotification)
+  const queryClient = useQueryClient()
   const eventSourceRef = useRef<EventSource | null>(null)
   const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const reconnectAttempts = useRef(0)
@@ -36,6 +39,12 @@ export function useSSE() {
         switch (parsed.type) {
           case 'connected':
             // Connection confirmed
+            break
+
+          case 'inventory_changed':
+            // Stock / dealer inventory changed somewhere (this or another user) —
+            // refresh open dashboards without a page reload.
+            broadcastInventoryChanged(queryClient, (parsed.data ?? {}) as unknown as InventoryChangedDetail)
             break
 
           case 'notification':
