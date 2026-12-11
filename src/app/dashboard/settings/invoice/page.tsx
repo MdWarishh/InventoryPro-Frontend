@@ -4,6 +4,8 @@ import { useState, useEffect, useRef } from "react";
 import settingsService from "@/services/settings.service";
 import type { Settings, UpdateSettingsPayload } from "@/types/settings.types";
 import { useAuthStore } from "@/store/auth.store";
+import { branchesService } from "@/services/branches.service";
+import { useBranchFilter } from "@/hooks/useBranchFilter";
 import {
   Building2,
   FileText,
@@ -180,6 +182,10 @@ const Toast = ({ msg, type }: { msg: string; type: ToastType }) => (
   </div>
 );
 
+// Show the server's reason (e.g. "You do not have permission…") instead of a generic message.
+const apiError = (err: unknown, fallback: string) =>
+  (err as { response?: { data?: { message?: string } } })?.response?.data?.message || fallback;
+
 export default function InvoiceSettingsPage() {
   const [activeTab, setActiveTab] = useState<TabId>("company");
   const [settings, setSettings] = useState<Partial<Settings>>({});
@@ -193,14 +199,48 @@ export default function InvoiceSettingsPage() {
   const [newPaymentMode, setNewPaymentMode] = useState('') 
 
   const { user } = useAuthStore();
-  const branchId = user?.branchId ?? null;
+  const isSuperAdmin = user?.role === "SUPER_ADMIN";
+  const { branchId: globalBranchId } = useBranchFilter();
+  // Every branch has its own invoice settings. Branch users always edit their own
+  // branch; a super admin picks which branch to edit.
+  const [branches, setBranches] = useState<{ id: string; name: string; isMainBranch?: boolean }[]>([]);
+  const [pickedBranchId, setPickedBranchId] = useState<string | null>(null);
+  const branchId = isSuperAdmin ? pickedBranchId : (user?.branchId ?? null);
 
   useEffect(() => {
+    if (!isSuperAdmin) return;
+    branchesService
+      .getAll()
+      .then((list) => {
+        const active = list.filter((b) => b.isActive !== false);
+        setBranches(active);
+        setPickedBranchId((cur) =>
+          cur ?? globalBranchId ?? active.find((b) => b.isMainBranch)?.id ?? active[0]?.id ?? null,
+        );
+        if (!active.length) setLoading(false);
+      })
+      .catch(() => {
+        showToast("Failed to load branches.", "error");
+        setLoading(false);
+      });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSuperAdmin]);
+
+  useEffect(() => {
+    if (!branchId) {
+      if (!isSuperAdmin) setLoading(false);
+      return;
+    }
+    setLoading(true);
     settingsService
       .getSettings(branchId)
-      .then((s) => setSettings(s))
-      .catch(() => showToast("Failed to load settings.", "error"))
+      .then((s) => {
+        setSettings(s);
+        setDirty(false);
+      })
+      .catch((err) => showToast(apiError(err, "Failed to load settings."), "error"))
       .finally(() => setLoading(false));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [branchId]);
 
   const showToast = (msg: string, type: ToastType = "success") => {
@@ -268,8 +308,8 @@ const removePaymentMode = (idx: number) => {
       setSettings(updated);
       setDirty(false);
       showToast("Settings saved successfully!", "success");
-    } catch {
-      showToast("Failed to save settings.", "error");
+    } catch (err) {
+      showToast(apiError(err, "Failed to save settings."), "error");
     } finally {
       setSaving(false);
     }
@@ -297,8 +337,8 @@ const removePaymentMode = (idx: number) => {
         `${field === "logo" ? "Logo" : field === "qrCode" ? "QR Code" : "Signature"} uploaded!`,
         "success",
       );
-    } catch {
-      showToast("Upload failed.", "error");
+    } catch (err) {
+      showToast(apiError(err, "Upload failed."), "error");
     } finally {
       setUploading(null);
     }
@@ -323,6 +363,23 @@ const removePaymentMode = (idx: number) => {
               Configure company details, invoice layout, bank info and
               appearance
             </p>
+            {isSuperAdmin && branches.length > 0 && (
+              <div className="mt-3 flex items-center gap-2">
+                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Branch</span>
+                <select
+                  value={branchId ?? ""}
+                  onChange={(e) => {
+                    if (dirty && !window.confirm("You have unsaved changes. Switch branch and discard them?")) return;
+                    setPickedBranchId(e.target.value);
+                  }}
+                  className="h-9 px-3 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                >
+                  {branches.map((b) => (
+                    <option key={b.id} value={b.id}>{b.name}</option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
           <button
             onClick={handleSave}

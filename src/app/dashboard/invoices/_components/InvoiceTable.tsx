@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { Pencil, Trash2, Loader2, Building2, MoreVertical, Download, Eye, Tag, Check, X } from 'lucide-react'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { downloadInvoicePDF } from '@/lib/invoicePdf'
+import { openInvoiceWhatsApp } from '@/lib/invoiceWhatsApp'
 import type { Label } from '@/types/invoices.types'
 // ── WhatsApp SVG Icon ─────────────────────────────────────────────────────────
 function WhatsAppIcon({ size = 14 }: { size?: number }) {
@@ -66,37 +67,9 @@ function itemsSummary(stockOuts: StockOutSummary[]): string {
   return `${firstName} +${stockOuts.length - 1} more (${total} qty)`
 }
 
-function modelNamesSummary(stockOuts: StockOutSummary[]): string {
-  if (!stockOuts?.length) return '—'
-  return stockOuts.map(so => so.product?.name ?? so.productName ?? 'Unknown').join(', ')
-}
-
+// Message text lives in one place: src/lib/invoiceWhatsApp.ts
 function openWhatsApp(inv: InvoiceRow) {
-  if (!inv.customerPhone) return
-  const raw = inv.customerPhone.replace(/\D/g, '')
-  const phone = raw.startsWith('91') ? raw : `91${raw}`
-  const amount = '₹' + new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2 }).format(inv.totalAmount)
-  const modelNames = modelNamesSummary(inv.stockOuts)
-
-  const message = `Thank you for visiting Limra Speech & Hearing Care Clinic. Your invoice has been generated and attached as a PDF.
-
-💳 Payment Received: ${amount}
-📄 Invoice No: ${inv.invoiceNumber}
-👤 Name - ${inv.customerName}
-🎧 Model Name - ${modelNames}
-
-If you have any questions or need support, feel free to contact us.
-
-📞 Reception: 88026 66786
-👩🏼‍💼 Customer Care: 9990374411
-🚑 Emergency Support: 9999-241-243
-📧 Email: contact@limrahearingcare.com
-🌐 Website: www.limrahearingcare.com
-
-Limra Speech & Hearing Care Clinic
-Providing Better Hearing, Better Living 💙`
-
-  window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank')
+  void openInvoiceWhatsApp(inv)
 }
 
 

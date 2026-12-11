@@ -14,6 +14,7 @@ import type { Dealer, MainInvoice } from '@/types/dealers.types'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { downloadInvoicePDF } from '@/lib/invoicePdf'
+import { openInvoiceWhatsApp } from '@/lib/invoiceWhatsApp'
 
 interface InvoicesTabProps {
   dealerId?: string
@@ -27,11 +28,6 @@ const fmt = (n: number) =>
 const fmtDate = (d: string) =>
   new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
 
-const modelNamesSummary = (stockOuts: MainInvoice['stockOuts']): string => {
-  if (!stockOuts?.length) return '—'
-  return stockOuts.map(so => so.product?.name ?? so.productName ?? 'Unknown').join(', ')
-}
-
 // ─── WhatsApp icon ────────────────────────────────────────────────────────────
 function WhatsAppIcon({ size = 14 }: { size?: number }) {
   return (
@@ -41,32 +37,9 @@ function WhatsAppIcon({ size = 14 }: { size?: number }) {
   )
 }
 
+// Message text lives in one place: src/lib/invoiceWhatsApp.ts
 function openWhatsApp(inv: MainInvoice) {
-  if (!inv.customerPhone) return
-  const raw = inv.customerPhone.replace(/\D/g, '')
-  const phone = raw.startsWith('91') ? raw : `91${raw}`
-  const amount = '₹' + new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2 }).format(inv.totalAmount)
-  const modelNames = modelNamesSummary(inv.stockOuts)
-
-  const message = `Thank you for visiting Limra Speech & Hearing Care Clinic. Your invoice has been generated and attached as a PDF.
-
-💳 Payment Received: ${amount}
-📄 Invoice No: ${inv.invoiceNumber}
-👤 Name - ${inv.customerName}
-🎧 Model Name - ${modelNames}
-
-If you have any questions or need support, feel free to contact us.
-
-📞 Reception: 88026 66786
-👩🏼‍💼 Customer Care: 9990374411
-🚑 Emergency Support: 9999-241-243
-📧 Email: contact@limrahearingcare.com
-🌐 Website: www.limrahearingcare.com
-
-Limra Speech & Hearing Care Clinic
-Providing Better Hearing, Better Living 💙`
-
-  window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank')
+  void openInvoiceWhatsApp(inv)
 }
 
 

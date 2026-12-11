@@ -312,7 +312,7 @@ const totalCategoryUnits = useMemo(
 
       {/* ── Mini Stats Strip ── */}
      {/* ── Mini Stats Strip ── */}
-<div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+<div className={cn('grid grid-cols-2 gap-3', stats?.totalStockValuePurchase !== undefined ? 'sm:grid-cols-3 lg:grid-cols-5' : 'sm:grid-cols-4')}>
   {[
     {
       label: "Today's Revenue",
@@ -343,14 +343,24 @@ const totalCategoryUnits = useMemo(
   valueColor: (stats?.monthProfit ?? 0) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive',
 },
     {
-  label: 'Total Stock Value',
+  label: 'Stock Value (MRP)',
   value: fmtFull(stats?.totalStockValueMrp ?? 0),
-  sub: 'Purchase Price',
+  sub: 'Current stock × MRP',
   iconBg: 'bg-violet-100 dark:bg-violet-950/40',
   icon: <Boxes className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />,
   valueColor: 'text-violet-600 dark:text-violet-400',
   loading: statsLoading,   // brandsLoading nahi, ab statsLoading hai
 },
+    // Admins only — the backend sends this value only to users allowed to see cost.
+    ...(stats?.totalStockValuePurchase !== undefined ? [{
+  label: 'Stock Value (Purchase)',
+  value: fmtFull(stats.totalStockValuePurchase),
+  sub: 'Current stock × company purchase price',
+  iconBg: 'bg-amber-100 dark:bg-amber-950/40',
+  icon: <Boxes className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />,
+  valueColor: 'text-amber-600 dark:text-amber-400',
+  loading: statsLoading,
+}] : []),
   ].map((item) => (
     <Card key={item.label} className="hover:shadow-sm transition-shadow">
       <CardContent className="p-4">

@@ -22,6 +22,7 @@ export interface DashboardStats {
   monthExpense: number        // ✅ NEW
   monthProfit: number
   totalStockValueMrp: number  // ✅ NEW
+  totalStockValuePurchase?: number // live stock × company purchase price (admins only)
 }
 
 export interface RecentStock {

@@ -60,14 +60,18 @@ function getDisplaySerials(so: StockOut, invoice: Invoice): string[] {
 // ── Pagination ───────────────────────────────────────────────────────────────
 interface Heights {
   page: number; topPad: number; header: number; meta: number; customer: number
-  cont: number; thead: number; totals: number; footer: number; rows: number[]
+  thead: number; totals: number; footer: number; rows: number[]
 }
 
-/** Greedy row packing. Returns row-index chunks, one per page. Totals always on the last page. */
+/**
+ * Greedy row packing. Returns row-index chunks, one per page. Totals always on the last page.
+ * Every page repeats the full header (company, invoice details, customer), so all
+ * pages have the same room for rows.
+ */
 export function paginateRows(h: Heights): number[][] {
   const frame = h.page - h.topPad - h.footer - 2 /* box borders */ - SAFETY_PX - CONT_NOTE_PX
   const firstAvail = frame - h.header - h.meta - h.customer - h.thead
-  const contAvail = frame - h.cont - h.thead
+  const contAvail = firstAvail
   const pages: number[][] = [[]]
   let used = 0
   let avail = firstAvail
@@ -161,21 +165,6 @@ function Customer({ invoice }: { invoice: Invoice }) {
       {invoice.customerAddress && <div style={{ color: '#333' }}>{invoice.customerAddress}</div>}
       {invoice.customerGST     && <div style={{ color: '#333' }}>GSTIN: {invoice.customerGST}</div>}
       {invoice.customerPhone   && <div style={{ color: '#333' }}>Ph: {invoice.customerPhone}</div>}
-    </div>
-  )
-}
-
-/** Compact header for pages 2+ — keeps the invoice identifiable on every sheet. */
-function ContinuationHeader({ invoice, page, total }: { invoice: Invoice; page?: number; total?: number }) {
-  const s = invoice.branch?.settings
-  return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 16px', borderBottom: ID, fontSize: '11px' }}>
-      <span style={{ fontWeight: 700 }}>{s?.companyName ?? invoice.branch?.name ?? ''}</span>
-      <span>
-        <span style={{ color: '#555' }}>Invoice # </span><strong>{invoice.invoiceNumber}</strong>
-        <span style={{ color: '#555' }}> · {fmtDate(invoice.date)}</span>
-        {page && total ? <span style={{ color: '#555' }}> · (continued) Page {page} of {total}</span> : null}
-      </span>
     </div>
   )
 }
@@ -391,7 +380,6 @@ export default function InvoiceDocument({ invoice }: Props) {
       header: q('[data-m="header"]'),
       meta: q('[data-m="meta"]'),
       customer: q('[data-m="customer"]'),
-      cont: q('[data-m="cont"]'),
       thead: q('[data-m="thead"]'),
       totals: q('[data-m="totals"]'),
       footer: q('[data-m="footer"]'),
@@ -427,7 +415,6 @@ export default function InvoiceDocument({ invoice }: Props) {
             <div data-m="header"><Header invoice={invoice} /></div>
             <div data-m="meta"><Meta invoice={invoice} /></div>
             <div data-m="customer"><Customer invoice={invoice} /></div>
-            <div data-m="cont"><ContinuationHeader invoice={invoice} page={99} total={99} /></div>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
               <TableHead />
               <tbody>{rows.map((so, i) => <ItemRow key={so.id} so={so} index={i} invoice={invoice} />)}</tbody>
@@ -446,15 +433,10 @@ export default function InvoiceDocument({ invoice }: Props) {
         return (
           <div key={p} className="invoice-page" id={isFirst ? 'invoice-root' : undefined} style={pageStyle(s?.fontFamily)}>
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', border: BD, minHeight: 0 }}>
-              {isFirst ? (
-                <>
-                  <Header invoice={invoice} />
-                  <Meta invoice={invoice} />
-                  <Customer invoice={invoice} />
-                </>
-              ) : (
-                <ContinuationHeader invoice={invoice} page={p + 1} total={totalPages} />
-              )}
+              {/* Full header on every page, so each sheet stands on its own. */}
+              <Header invoice={invoice} />
+              <Meta invoice={invoice} />
+              <Customer invoice={invoice} />
 
               <div style={{ flex: 1 }}>
                 {chunk.length > 0 && (

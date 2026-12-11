@@ -6,6 +6,7 @@ import { getInvoiceById, deleteInvoice } from '@/services/invoice.service'
 import type { Invoice } from '@/types/invoices.types'
 import { Printer, ChevronLeft, Loader2, Pencil, Trash2, AlertTriangle } from 'lucide-react'
 import InvoiceDocument from '../_components/InvoiceDocument'
+import { openInvoiceWhatsApp } from '@/lib/invoiceWhatsApp'
 
 // ── WhatsApp SVG Icon ─────────────────────────────────────────────────────────
 function WhatsAppIcon({ size = 14 }: { size?: number }) {
@@ -17,29 +18,9 @@ function WhatsAppIcon({ size = 14 }: { size?: number }) {
 }
 
 // ── WhatsApp Handler ──────────────────────────────────────────────────────────
+// Message text lives in one place: src/lib/invoiceWhatsApp.ts
 function openWhatsApp(invoice: Invoice) {
-  if (!invoice.customerPhone) return
-  const raw   = invoice.customerPhone.replace(/\D/g, '')
-  const phone = raw.startsWith('91') ? raw : `91${raw}`
-  const amount = '₹' + new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2 }).format(invoice.totalAmount)
-
-  const message = `Thank you for visiting Limra Speech & Hearing Care Clinic. Your invoice has been generated and attached as a PDF.
-
-💳 Payment Received: ${amount}
-📄 Invoice No: ${invoice.invoiceNumber}
-
-If you have any questions or need support, feel free to contact us.
-
-📞 Reception: 88026 66786
-👩🏼‍💼 Customer Care: 9990374411
-🚑 Emergency Support: 9999-241-243
-📧 Email: contact@limrahearingcare.com
-🌐 Website: www.limrahearingcare.com
-
-Limra Speech & Hearing Care Clinic
-Providing Better Hearing, Better Living 💙`
-
-  window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank')
+  void openInvoiceWhatsApp(invoice)
 }
 
 // ── Delete confirm dialog ─────────────────────────────────────────────────────
