@@ -87,6 +87,8 @@ export interface StockInRecord {
   branch?: { id: string; name: string }
   dealer?: { id: string; name: string }
   serialNumbers?: SerialNumber[]
+  /** Serials bought on this record that were later given to a dealer / returned (view only). */
+  movedSerialNumbers?: SerialNumber[]
 }
 
 // ─── Stock Out ────────────────────────────────────────────────────────────────

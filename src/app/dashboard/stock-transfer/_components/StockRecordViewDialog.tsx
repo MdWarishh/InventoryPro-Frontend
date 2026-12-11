@@ -47,7 +47,10 @@ export default function StockRecordViewDialog({ type, record, open, onOpenChange
   const dealerName = isIn ? inRecord.dealer?.name : (outRecord.dealerName || outRecord.dealer?.name || outRecord.invoice?.dealer?.name)
   const customerName = !isIn ? outRecord.customerName : undefined
   const invoiceNumber = !isIn ? outRecord.invoice?.invoiceNumber : undefined
-  const serials = record.serialNumbers || []
+  const serials = [
+    ...(record.serialNumbers || []),
+    ...(isIn ? (inRecord.movedSerialNumbers || []).filter(m => !(record.serialNumbers || []).some(s => s.id === m.id)) : []),
+  ]
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
