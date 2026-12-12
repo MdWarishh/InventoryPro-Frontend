@@ -23,6 +23,8 @@ export interface DashboardStats {
   totalProfit?: number
   monthExpense?: number
   monthProfit?: number
+  totalSupplierPayments?: number   // expenses in the Supplier Payment category (not in profit)
+  monthSupplierPayments?: number
   totalCogs?: number
   monthCogs?: number
   profitCostMissing?: { allTime: number; month: number }

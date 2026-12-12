@@ -31,6 +31,9 @@ const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [
 const SUGGESTED_CATEGORIES = [
   'Food', 'Travel', 'Office', 'Utilities', 'Marketing',
   'Maintenance', 'Salary', 'Rent', 'Miscellaneous',
+  // Payment to a hearing-aid company for stock: shown in Expenses, but not
+  // subtracted from profit (the stock's purchase cost already is).
+  'Supplier Payment',
 ]
 
 const today = () => localYMD()
