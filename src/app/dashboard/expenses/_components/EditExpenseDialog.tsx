@@ -1,5 +1,6 @@
 'use client'
 
+import { localYMD } from '@/lib/utils'
 import { useEffect, useState } from 'react'
 import { Loader2, Pencil } from 'lucide-react'
 import {
@@ -32,7 +33,7 @@ const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [
   { value: 'OTHER', label: 'Other' },
 ]
 
-const today = () => new Date().toISOString().split('T')[0]
+const today = () => localYMD()
 
 function toFormState(expense: Expense): CreateExpensePayload {
   return {

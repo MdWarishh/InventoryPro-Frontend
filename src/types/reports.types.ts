@@ -9,7 +9,8 @@ export interface User {
 // Dashboard
 export interface DashboardStats {
   totalStock: number
-  lowStockCount: number
+  lowStockCount: number      // 1..minStockAlert (same as Stock page)
+  outOfStockCount?: number   // stock 0
   todaySales: { amount: number; count: number }
   monthSales: { amount: number; count: number }
   totalProducts: number
@@ -17,10 +18,14 @@ export interface DashboardStats {
   recentStockIns: RecentStock[]
   recentStockOuts: RecentStock[]
   totalRevenue: number
-  totalExpense: number
-  totalProfit: number
-  monthExpense: number        // ✅ NEW
-  monthProfit: number
+  // Admin-only (not sent to staff). Profit = sales without GST − purchase cost of sold units − expenses.
+  totalExpense?: number
+  totalProfit?: number
+  monthExpense?: number
+  monthProfit?: number
+  totalCogs?: number
+  monthCogs?: number
+  profitCostMissing?: { allTime: number; month: number }
   totalStockValueMrp: number  // ✅ NEW
   totalStockValuePurchase?: number // live stock × company purchase price (admins only)
 }
@@ -129,7 +134,7 @@ export interface GSTSummary {
   outputTax: number
   inputTax: number
   netPayable: number
-  byRate: { rate: number; taxableValue: number; cgst: number; sgst: number; totalTax: number }[]
+  byRate: { rate: number; taxableValue: number; cgst: number; sgst: number; igst?: number; totalTax: number }[]
 }
 
 export interface GSTR1Item {

@@ -1,5 +1,6 @@
 'use client'
 
+import { localYMD } from '@/lib/utils'
 import { useState, useEffect, useRef } from 'react'
 import {
   History, Package, Search, X, Plus, Loader2,
@@ -43,7 +44,7 @@ interface Props {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-const today = () => new Date().toISOString().slice(0, 10)
+const today = () => localYMD()
 const DEFAULT_LOW_STOCK_THRESHOLD = 10
 
 const EMPTY = (): AddHistoricalStockPayload => ({

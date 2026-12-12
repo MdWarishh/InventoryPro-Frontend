@@ -1,5 +1,6 @@
 'use client'
 
+import { localYMD } from '@/lib/utils'
 import { useState } from 'react'
 import { Plus, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -32,7 +33,7 @@ const SUGGESTED_CATEGORIES = [
   'Maintenance', 'Salary', 'Rent', 'Miscellaneous',
 ]
 
-const today = () => new Date().toISOString().split('T')[0]
+const today = () => localYMD()
 
 // ─── Default Form State ───────────────────────────────────────────────────────
 

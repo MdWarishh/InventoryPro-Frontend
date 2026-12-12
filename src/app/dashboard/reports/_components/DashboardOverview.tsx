@@ -129,7 +129,7 @@ export default function DashboardOverview({ stats, loading }: Props) {
         <StatCard
           label="Low Stock Alerts"
           value={stats.lowStockCount}
-          sub="items need restocking"
+          sub={`running low · ${stats.outOfStockCount ?? 0} out of stock`}
           iconBg="bg-red-50 dark:bg-red-900/30"
           valueColor={stats.lowStockCount > 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-gray-50'}
           icon={

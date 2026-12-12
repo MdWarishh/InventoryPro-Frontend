@@ -30,10 +30,11 @@ interface SaleItem {
 const fmt = (n: number) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n)
 
+// Sale dates are calendar dates (stored as UTC midnight) — show the date only,
+// read in UTC, so it never turns into "05:30 am" or slips a day.
 const fmtDate = (d: string) =>
   new Date(d).toLocaleDateString('en-IN', {
-    day: 'numeric', month: 'short', year: 'numeric',
-    hour: '2-digit', minute: '2-digit',
+    day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
   })
 
 // ─── Table Header ─────────────────────────────────────────────────────────────

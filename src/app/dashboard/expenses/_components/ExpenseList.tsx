@@ -1,5 +1,6 @@
 'use client'
 
+import { localYMD } from '@/lib/utils'
 import { useState } from 'react'
 import { PackageOpen } from 'lucide-react'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
@@ -29,8 +30,8 @@ function formatDayLabel(dateStr: string) {
   const yesterday = new Date()
   yesterday.setDate(yesterday.getDate() - 1)
   const toKey = (dt: Date) => dt.toISOString().split('T')[0]
-  if (toKey(d) === toKey(today)) return 'Today'
-  if (toKey(d) === toKey(yesterday)) return 'Yesterday'
+  if (toKey(d) === localYMD(today)) return 'Today'
+  if (toKey(d) === localYMD(yesterday)) return 'Yesterday'
   return d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })
 }
 

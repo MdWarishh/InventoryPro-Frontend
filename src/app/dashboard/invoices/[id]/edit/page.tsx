@@ -1,5 +1,6 @@
 'use client'
 
+import { localYMD } from '@/lib/utils'
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import { getInvoiceById, updateInvoice, getProductsInStock } from '@/services/invoice.service'
@@ -86,7 +87,7 @@ export default function EditInvoicePage() {
   const [customerAddress, setCustomerAddress] = useState('')
   const [customerGST,     setCustomerGST]     = useState('')
   const [placeOfSupplyCode, setPlaceOfSupplyCode] = useState('')   // '' = branch default
-  const [date,     setDate]     = useState(new Date().toISOString().split('T')[0])
+  const [date,     setDate]     = useState(localYMD())
   const [discount, setDiscount] = useState(0)
   const [notes,    setNotes]    = useState('')
 

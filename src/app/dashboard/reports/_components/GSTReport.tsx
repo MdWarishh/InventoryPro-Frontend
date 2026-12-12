@@ -119,7 +119,7 @@ export default function GSTReport({ isSuperAdmin, branches, globalBranchId }: Pr
                   <table className="w-full">
                     <thead>
                       <tr className="border-b border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50">
-                        {['GST Rate', 'Taxable Value', 'CGST', 'SGST', 'Total Tax'].map((h, i) => (
+                        {['GST Rate', 'Taxable Value', 'CGST', 'SGST', 'IGST', 'Total Tax'].map((h, i) => (
                           <th key={h} className={`px-5 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide ${i === 0 ? 'text-left' : 'text-right'}`}>
                             {h}
                           </th>
@@ -137,6 +137,7 @@ export default function GSTReport({ isSuperAdmin, branches, globalBranchId }: Pr
                           <td className="px-5 py-3.5 text-sm text-gray-600 dark:text-gray-400 text-right">{fmt(r.taxableValue)}</td>
                           <td className="px-5 py-3.5 text-sm text-gray-600 dark:text-gray-400 text-right">{fmt(r.cgst)}</td>
                           <td className="px-5 py-3.5 text-sm text-gray-600 dark:text-gray-400 text-right">{fmt(r.sgst)}</td>
+                          <td className="px-5 py-3.5 text-sm text-gray-600 dark:text-gray-400 text-right">{fmt(r.igst ?? 0)}</td>
                           <td className="px-5 py-3.5 text-sm font-semibold text-gray-900 dark:text-gray-100 text-right">{fmt(r.totalTax)}</td>
                         </tr>
                       ))}
@@ -162,7 +163,7 @@ export default function GSTReport({ isSuperAdmin, branches, globalBranchId }: Pr
                   <table className="w-full min-w-[1000px]">
                     <thead>
                       <tr className="border-b border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50">
-                        {['Invoice No', 'Date', 'Customer', 'GSTIN', 'HSN', 'Product', 'Qty', 'Taxable', 'Rate', 'CGST', 'SGST', 'Total Tax', 'Invoice Value'].map((h, i) => (
+                        {['Invoice No', 'Date', 'Customer', 'GSTIN', 'HSN', 'Product', 'Qty', 'Taxable', 'Rate', 'CGST', 'SGST', 'IGST', 'Total Tax', 'Invoice Value'].map((h, i) => (
                           <th key={h} className={`px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide ${i >= 6 ? 'text-right' : 'text-left'}`}>{h}</th>
                         ))}
                       </tr>
@@ -183,12 +184,13 @@ export default function GSTReport({ isSuperAdmin, branches, globalBranchId }: Pr
                           </td>
                           <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-400 text-right">{fmt(item.cgst)}</td>
                           <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-400 text-right">{fmt(item.sgst)}</td>
+                          <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-400 text-right">{fmt(item.igst ?? 0)}</td>
                           <td className="px-4 py-3 text-sm font-semibold text-gray-900 dark:text-gray-100 text-right">{fmt(item.totalTax)}</td>
                           <td className="px-4 py-3 text-sm font-semibold text-gray-900 dark:text-gray-100 text-right">{fmt(item.invoiceValue)}</td>
                         </tr>
                       ))}
                       {paginated.length === 0 && (
-                        <tr><td colSpan={13} className="px-5 py-12 text-center text-sm text-gray-400 dark:text-gray-500">No records found</td></tr>
+                        <tr><td colSpan={14} className="px-5 py-12 text-center text-sm text-gray-400 dark:text-gray-500">No records found</td></tr>
                       )}
                     </tbody>
                   </table>

@@ -1,5 +1,6 @@
 'use client'
 
+import { localYMD } from '@/lib/utils'
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -110,14 +111,14 @@ export default function DashboardPage() {
 
 const [salesStartDate, setSalesStartDate] = useState(() => {
   const d = new Date()
-  return new Date(d.getFullYear(), d.getMonth(), 1).toISOString().split('T')[0]
+  return localYMD(new Date(d.getFullYear(), d.getMonth(), 1))
 })
-const [salesEndDate, setSalesEndDate] = useState(() => new Date().toISOString().split('T')[0])
+const [salesEndDate, setSalesEndDate] = useState(() => localYMD())
 
 const resetToCurrentMonth = () => {
   const d = new Date()
-  setSalesStartDate(new Date(d.getFullYear(), d.getMonth(), 1).toISOString().split('T')[0])
-  setSalesEndDate(new Date().toISOString().split('T')[0])
+  setSalesStartDate(localYMD(new Date(d.getFullYear(), d.getMonth(), 1)))
+  setSalesEndDate(localYMD())
 }
   const {
     data: stats,
@@ -284,7 +285,7 @@ const totalCategoryUnits = useMemo(
         <StatCard
           title="Low Stock Alerts"
           value={stats?.lowStockCount ?? 0}
-          sub="items need restocking"
+          sub={`items running low · ${(stats?.outOfStockCount ?? 0).toLocaleString('en-IN')} out of stock`}
           icon={<AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400" />}
           iconBg="bg-amber-100 dark:bg-amber-950/40"
           accent="border-l-amber-400"
@@ -312,7 +313,7 @@ const totalCategoryUnits = useMemo(
 
       {/* ── Mini Stats Strip ── */}
      {/* ── Mini Stats Strip ── */}
-<div className={cn('grid grid-cols-2 gap-3', stats?.totalStockValuePurchase !== undefined ? 'sm:grid-cols-3 lg:grid-cols-5' : 'sm:grid-cols-4')}>
+<div className={cn('grid grid-cols-2 gap-3', stats?.totalStockValuePurchase !== undefined ? 'sm:grid-cols-3 lg:grid-cols-5' : 'sm:grid-cols-2')}>
   {[
     {
       label: "Today's Revenue",
@@ -322,26 +323,29 @@ const totalCategoryUnits = useMemo(
       icon: <TrendingUp className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />,
       valueColor: 'text-indigo-600 dark:text-indigo-400',
     },
-    {
+    // Profit cards are admin-only — the backend sends profit only to users allowed to see cost.
+    ...(stats?.totalProfit !== undefined ? [{
       label: 'All Time Profit',
-      value: fmtFull(stats?.totalProfit ?? 0),
-      sub: `This month: ${fmtFull(stats?.monthProfit ?? 0)}`,
-      iconBg: (stats?.totalProfit ?? 0) >= 0 ? 'bg-sky-100 dark:bg-sky-950/40' : 'bg-destructive/10',
-      icon: (stats?.totalProfit ?? 0) >= 0
+      value: fmtFull(stats.totalProfit ?? 0),
+      sub: `This month: ${fmtFull(stats.monthProfit ?? 0)}`
+        + (stats.profitCostMissing?.allTime ? ` · ⚠ ${stats.profitCostMissing.allTime} sale line(s) without purchase price` : ''),
+      iconBg: (stats.totalProfit ?? 0) >= 0 ? 'bg-sky-100 dark:bg-sky-950/40' : 'bg-destructive/10',
+      icon: (stats.totalProfit ?? 0) >= 0
         ? <TrendingUp className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
         : <ArrowDownRight className="w-3.5 h-3.5 text-destructive" />,
-      valueColor: (stats?.totalProfit ?? 0) >= 0 ? 'text-sky-600 dark:text-sky-400' : 'text-destructive',
+      valueColor: (stats.totalProfit ?? 0) >= 0 ? 'text-sky-600 dark:text-sky-400' : 'text-destructive',
     },
- {
-  label: 'This Month Profit',
-  value: fmtFull(stats?.monthProfit ?? 0),
-  sub: `Expense: ${fmtFull(stats?.monthExpense ?? 0)}`,
-  iconBg: (stats?.monthProfit ?? 0) >= 0 ? 'bg-emerald-100 dark:bg-emerald-950/40' : 'bg-destructive/10',
-  icon: (stats?.monthProfit ?? 0) >= 0
-    ? <BarChart2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-    : <ArrowDownRight className="w-3.5 h-3.5 text-destructive" />,
-  valueColor: (stats?.monthProfit ?? 0) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive',
-},
+    {
+      label: 'This Month Profit',
+      value: fmtFull(stats.monthProfit ?? 0),
+      sub: `Purchase cost: ${fmtFull(stats.monthCogs ?? 0)} · Expense: ${fmtFull(stats.monthExpense ?? 0)}`
+        + (stats.profitCostMissing?.month ? ` · ⚠ ${stats.profitCostMissing.month} without purchase price` : ''),
+      iconBg: (stats.monthProfit ?? 0) >= 0 ? 'bg-emerald-100 dark:bg-emerald-950/40' : 'bg-destructive/10',
+      icon: (stats.monthProfit ?? 0) >= 0
+        ? <BarChart2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+        : <ArrowDownRight className="w-3.5 h-3.5 text-destructive" />,
+      valueColor: (stats.monthProfit ?? 0) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive',
+    }] : []),
     {
   label: 'Stock Value (MRP)',
   value: fmtFull(stats?.totalStockValueMrp ?? 0),

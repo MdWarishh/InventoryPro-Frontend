@@ -1,5 +1,6 @@
 'use client'
 
+import { localYMD } from '@/lib/utils'
 import { useState, useEffect } from 'react'
 import { History } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -34,7 +35,7 @@ export function RecentHistoryCard({ userId }: Props) {
     const end = new Date()
     const start = new Date()
     start.setDate(start.getDate() - 6)
-    const fmt2 = (d: Date) => d.toISOString().split('T')[0]
+    const fmt2 = (d: Date) => localYMD(d)
 
     attendanceService
       .getAll({ startDate: fmt2(start), endDate: fmt2(end), userId, limit: 7 })

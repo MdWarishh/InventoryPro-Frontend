@@ -1,4 +1,5 @@
 'use client'
+import { localYMD } from '@/lib/utils'
 import { useState } from 'react'
 import type { ReportsFilter, GSTFilter, GSTType } from '@/types/reports.types'
 
@@ -27,10 +28,8 @@ export default function FilterBar({
   downloadLabel,
   downloading,
 }: FilterBarProps) {
-  const today = new Date().toISOString().split('T')[0]
-  const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1)
-    .toISOString()
-    .split('T')[0]
+  const today = localYMD()
+  const monthStart = localYMD(new Date(new Date().getFullYear(), new Date().getMonth(), 1))
 
   const [start, setStart] = useState(monthStart)
   const [end, setEnd] = useState(today)
@@ -57,8 +56,8 @@ export default function FilterBar({
     const e = new Date()
     const s = new Date()
     s.setDate(s.getDate() - days)
-    setStart(s.toISOString().split('T')[0])
-    setEnd(e.toISOString().split('T')[0])
+    setStart(localYMD(s))
+    setEnd(localYMD(e))
   }
 
   const inputCls =

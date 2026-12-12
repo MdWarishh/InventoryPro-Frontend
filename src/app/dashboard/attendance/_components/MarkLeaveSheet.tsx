@@ -1,5 +1,6 @@
 'use client'
 
+import { localYMD } from '@/lib/utils'
 import { useState } from 'react'
 import { CalendarOff, Save } from 'lucide-react'
 import {
@@ -20,7 +21,7 @@ interface Props {
 }
 
 export function MarkLeaveSheet({ open, onClose, onSaved }: Props) {
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localYMD()
   const [date,   setDate]   = useState(today)
   const [notes,  setNotes]  = useState('')
   const [saving, setSaving] = useState(false)
