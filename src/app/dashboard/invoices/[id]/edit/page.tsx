@@ -13,6 +13,8 @@ import { useAuthStore } from '@/store/auth.store'
 import type { Product } from '@/types/products.types'
 import type { SerialNumber } from '@/types/serial.types'
 import settingsService from '@/services/settings.service'
+import PlaceOfSupplySelect from '../../_components/PlaceOfSupplySelect'
+import { placeOfSupplyLabel } from '@/lib/gstStates'
 import {
   Plus, Trash2, Search, ChevronLeft, Loader2, X, Hash,
   ChevronDown, ChevronUp, Building2,
@@ -83,6 +85,7 @@ export default function EditInvoicePage() {
   const [customerEmail,   setCustomerEmail]   = useState('')
   const [customerAddress, setCustomerAddress] = useState('')
   const [customerGST,     setCustomerGST]     = useState('')
+  const [placeOfSupplyCode, setPlaceOfSupplyCode] = useState('')   // '' = branch default
   const [date,     setDate]     = useState(new Date().toISOString().split('T')[0])
   const [discount, setDiscount] = useState(0)
   const [notes,    setNotes]    = useState('')
@@ -149,6 +152,7 @@ const [invoiceNumber, setInvoiceNumber] = useState('')
         setCustomerEmail(inv.customerEmail ?? '')
         setCustomerAddress(inv.customerAddress ?? '')
         setCustomerGST(inv.customerGST ?? '')
+        setPlaceOfSupplyCode(inv.placeOfSupplyCode ?? '')
         setDiscount(inv.discount ?? 0)
         setNotes(inv.notes ?? '')
         setPaymentMode(inv.paymentMode ?? 'Cash')
@@ -654,6 +658,7 @@ const updateItem = (idx: number, field: keyof LineItem, val: number | string) =>
     invoiceNumber: invoiceNumber.trim() || undefined,
   customerName, customerPhone, customerEmail, customerAddress,
   customerGST: customerGST || undefined,
+  placeOfSupplyCode,
   date, discount,
   ...(dueDate && { dueDate }),
   notes: notes || undefined,
@@ -820,6 +825,11 @@ const updateItem = (idx: number, field: keyof LineItem, val: number | string) =>
                   rows={2}
                   className={`${inputCls} resize-none`}
                 />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-medium text-gray-500 mb-1">Place of Supply (State)</label>
+                <PlaceOfSupplySelect value={placeOfSupplyCode} onChange={setPlaceOfSupplyCode} className={inputCls}
+                  branchDefault={placeOfSupplyLabel({}, (invoice as any)?.branch?.settings)} />
               </div>
             </div>
           </div>

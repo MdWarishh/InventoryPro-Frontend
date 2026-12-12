@@ -2,6 +2,7 @@
 
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import type { Invoice, StockOut } from '@/types/invoices.types'
+import { placeOfSupplyLabel } from '@/lib/gstStates'
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 const ones = ['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine',
@@ -151,7 +152,7 @@ function Meta({ invoice }: { invoice: Invoice }) {
       <div style={{ padding: '8px 16px', display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: '8px', rowGap: '2px', alignContent: 'start' }}>
         <span style={{ color: '#555' }}>Place Of Supply</span>
         <span style={{ fontWeight: 700 }}>
-          : {s?.placeOfSupply ?? ''}{s?.placeOfSupplyCode ? ` (${s.placeOfSupplyCode})` : ''}
+          : {placeOfSupplyLabel(invoice, s)}
         </span>
       </div>
     </div>

@@ -2,6 +2,7 @@
 
 import { Printer } from 'lucide-react'
 import type { Invoice } from '@/types/invoices.types'
+import { placeOfSupplyLabel } from '@/lib/gstStates'
 
 interface Props {
   invoice: Invoice
@@ -165,10 +166,7 @@ export default function InvoicePrintView({ invoice }: Props) {
                 <tr>
                   <td className="px-4 py-2 text-gray-500 font-medium w-36">Place Of Supply</td>
                   <td className="px-4 py-2 text-gray-900 font-semibold">
-                    {settings?.placeOfSupply
-                      ? `${settings.placeOfSupply}${settings.placeOfSupplyCode ? ` (${settings.placeOfSupplyCode})` : ''}`
-                      : '—'
-                    }
+                    {placeOfSupplyLabel(invoice, settings) || '—'}
                   </td>
                 </tr>
               </tbody>

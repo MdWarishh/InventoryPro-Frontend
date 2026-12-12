@@ -12,6 +12,8 @@ import type { ProductInStock } from '@/services/stock-transfer.service'
 import type { SerialNumber } from '@/types/serial.types'
 import type { AssignedProduct, Dealer } from '@/types/dealers.types'
 import settingsService from '@/services/settings.service'
+import PlaceOfSupplySelect from '../_components/PlaceOfSupplySelect'
+import { stateCodeFromGSTIN, stateCodeFromName, placeOfSupplyLabel } from '@/lib/gstStates'
 import {
   Plus, Trash2, Search, ChevronLeft, Loader2, X, Hash,
   ChevronDown, ChevronUp, Building2, CheckCircle2, AlertCircle,
@@ -102,6 +104,11 @@ const [showProductPicker, setShowProductPicker] = useState(false)
   const [customerEmail,   setCustomerEmail]   = useState('')
   const [customerAddress, setCustomerAddress] = useState('')
   const [customerGST,     setCustomerGST]     = useState('')
+  // Place of supply: follows the customer's GSTIN (or the dealer's state) until
+  // the user picks one; '' means the branch default from Invoice Settings.
+  const [placeOfSupplyCode, setPlaceOfSupplyCode] = useState('')
+  const [posTouched,        setPosTouched]        = useState(false)
+  const [branchPos,         setBranchPos]         = useState('')
   const [date,    setDate]    = useState(todayYMD())
   // Due date defaults to the last day of the invoice month and follows the
   // invoice date until the user picks one explicitly.
@@ -157,6 +164,7 @@ const [showProductPicker, setShowProductPicker] = useState(false)
   useEffect(() => {
     settingsService.getSettings(user?.branchId ?? null)
       .then(s => {
+        setBranchPos(placeOfSupplyLabel({}, s as any))
         if ((s as any).customPaymentModes?.length) {
           setPaymentModes((s as any).customPaymentModes)
           setPaymentMode((s as any).customPaymentModes[0])
@@ -165,6 +173,11 @@ const [showProductPicker, setShowProductPicker] = useState(false)
       .catch(() => {})
       .finally(() => setModesLoading(false))
   }, [user?.branchId])
+
+  useEffect(() => {
+    if (posTouched) return
+    setPlaceOfSupplyCode(stateCodeFromGSTIN(customerGST) || stateCodeFromName(selectedDealer?.state))
+  }, [customerGST, selectedDealer, posTouched])
 
   const prefillCustomerFromDealer = (d: Dealer) => {
     setCustomerName(d.name)
@@ -477,6 +490,7 @@ const updateItem = (idx: number, field: keyof LineItem, val: number | string) =>
         ...(invoiceNumber.trim() && { invoiceNumber: invoiceNumber.trim() }),
         customerName, customerPhone, customerEmail, customerAddress,
         customerGST: customerGST || undefined,
+        placeOfSupplyCode,
         date, dueDate, discount,
         clientRequestId: clientRequestId.current,
         notes: notes || undefined,
@@ -669,6 +683,11 @@ const updateItem = (idx: number, field: keyof LineItem, val: number | string) =>
                 <label className="block text-xs font-medium text-gray-500 mb-1">Address</label>
                 <textarea value={customerAddress} onChange={e => setCustomerAddress(e.target.value)}
                   placeholder="Customer address" rows={2} className={`${inputCls} resize-none`} />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-medium text-gray-500 mb-1">Place of Supply (State)</label>
+                <PlaceOfSupplySelect value={placeOfSupplyCode} branchDefault={branchPos} className={inputCls}
+                  onChange={code => { setPlaceOfSupplyCode(code); setPosTouched(true) }} />
               </div>
             </div>
           </div>

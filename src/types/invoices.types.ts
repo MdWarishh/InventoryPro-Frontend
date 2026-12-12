@@ -68,6 +68,8 @@ export interface Invoice {
   customerEmail?: string
   customerAddress?: string
   customerGST?: string
+  placeOfSupply?: string | null
+  placeOfSupplyCode?: string | null
   subtotal: number
   gstAmount: number
   discount: number
@@ -141,5 +143,7 @@ export interface CreateInvoicePayload {
   labelId?: string  
   isDealerInvoice?: boolean
    invoiceNumber?: string
+  // GST state code for "Place of Supply"; '' = use the branch default.
+  placeOfSupplyCode?: string
   items: CreateInvoiceItem[]
 }
