@@ -595,6 +595,13 @@ const updateItem = (idx: number, field: keyof LineItem, val: number | string) =>
         className={inputCls}
       />
     </div>
+    <div className="w-72">
+      <label className="block text-xs font-medium text-gray-500 mb-1">
+        Place of Supply <span className="text-gray-400 font-normal">(state where sold)</span>
+      </label>
+      <PlaceOfSupplySelect value={placeOfSupplyCode} branchDefault={branchPos} className={inputCls}
+        onChange={code => { setPlaceOfSupplyCode(code); setPosTouched(true) }} />
+    </div>
   </div>
 </div>
 
@@ -683,11 +690,6 @@ const updateItem = (idx: number, field: keyof LineItem, val: number | string) =>
                 <label className="block text-xs font-medium text-gray-500 mb-1">Address</label>
                 <textarea value={customerAddress} onChange={e => setCustomerAddress(e.target.value)}
                   placeholder="Customer address" rows={2} className={`${inputCls} resize-none`} />
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-gray-500 mb-1">Place of Supply (State)</label>
-                <PlaceOfSupplySelect value={placeOfSupplyCode} branchDefault={branchPos} className={inputCls}
-                  onChange={code => { setPlaceOfSupplyCode(code); setPosTouched(true) }} />
               </div>
             </div>
           </div>

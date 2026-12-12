@@ -792,6 +792,13 @@ const updateItem = (idx: number, field: keyof LineItem, val: number | string) =>
       <label className="block text-xs font-medium text-gray-500 mb-1">Invoice Number</label>
       <input value={invoiceNumber} onChange={e => setInvoiceNumber(e.target.value)} className={inputCls} />
     </div>
+    <div className="w-72">
+      <label className="block text-xs font-medium text-gray-500 mb-1">
+        Place of Supply <span className="text-gray-400 font-normal">(state where sold)</span>
+      </label>
+      <PlaceOfSupplySelect value={placeOfSupplyCode} onChange={setPlaceOfSupplyCode} className={inputCls}
+        branchDefault={placeOfSupplyLabel({}, (invoice as any)?.branch?.settings)} />
+    </div>
   </div>
 </div>
 
@@ -826,11 +833,6 @@ const updateItem = (idx: number, field: keyof LineItem, val: number | string) =>
                   rows={2}
                   className={`${inputCls} resize-none`}
                 />
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-gray-500 mb-1">Place of Supply (State)</label>
-                <PlaceOfSupplySelect value={placeOfSupplyCode} onChange={setPlaceOfSupplyCode} className={inputCls}
-                  branchDefault={placeOfSupplyLabel({}, (invoice as any)?.branch?.settings)} />
               </div>
             </div>
           </div>
