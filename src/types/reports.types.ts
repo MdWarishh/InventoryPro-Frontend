@@ -18,7 +18,8 @@ export interface DashboardStats {
   recentStockIns: RecentStock[]
   recentStockOuts: RecentStock[]
   totalRevenue: number
-  // Admin-only (not sent to staff). Profit = sales without GST − purchase cost of sold units − expenses.
+  // Admin-only (not sent to staff). totalProfit = totalRevenue − totalExpense (all expenses);
+  // monthProfit = sales without GST − purchase cost of sold units − running expenses.
   totalExpense?: number
   totalProfit?: number
   monthExpense?: number

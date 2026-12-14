@@ -140,7 +140,7 @@ export default function InvoicePrintView({ invoice }: Props) {
             <table className="w-full text-xs">
               <tbody>
                 <tr className="border-b border-gray-100">
-                  <td className="px-4 py-2 text-gray-500 font-medium w-32">#</td>
+                  <td className="px-4 py-2 text-gray-500 font-medium w-32">Invoice Number</td>
                   <td className="px-4 py-2 text-gray-900 font-bold">{invoice.invoiceNumber}</td>
                 </tr>
                 <tr className="border-b border-gray-100">

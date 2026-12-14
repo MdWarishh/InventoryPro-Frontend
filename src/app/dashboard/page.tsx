@@ -327,8 +327,8 @@ const totalCategoryUnits = useMemo(
     ...(stats?.totalProfit !== undefined ? [{
       label: 'All Time Profit',
       value: fmtFull(stats.totalProfit ?? 0),
-      sub: `This month: ${fmtFull(stats.monthProfit ?? 0)}`
-        + (stats.profitCostMissing?.allTime ? ` · ⚠ ${stats.profitCostMissing.allTime} sale line(s) without purchase price` : ''),
+      // All-time profit = total revenue − total expenses
+      sub: `Revenue ${fmtFull(stats.totalRevenue ?? 0)} − Expenses ${fmtFull(stats.totalExpense ?? 0)}`,
       iconBg: (stats.totalProfit ?? 0) >= 0 ? 'bg-sky-100 dark:bg-sky-950/40' : 'bg-destructive/10',
       icon: (stats.totalProfit ?? 0) >= 0
         ? <TrendingUp className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />

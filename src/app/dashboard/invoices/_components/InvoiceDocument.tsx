@@ -140,7 +140,7 @@ function Meta({ invoice }: { invoice: Invoice }) {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', borderBottom: ID, fontSize: '11px' }}>
       <div style={{ padding: '8px 16px', borderRight: ID, display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: '8px', rowGap: '2px', alignContent: 'start' }}>
-        <span style={{ color: '#555' }}>#</span>
+        <span style={{ color: '#555' }}>Invoice Number</span>
         <span style={{ fontWeight: 700 }}>: {invoice.invoiceNumber}</span>
         <span style={{ color: '#555' }}>Invoice Date</span>
         <span style={{ fontWeight: 700 }}>: {invoiceDate}</span>
