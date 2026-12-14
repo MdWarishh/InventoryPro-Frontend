@@ -163,6 +163,7 @@ export default function SalesPage() {
       branchId: branchId ?? undefined,
       startDate: startDate || undefined,
       endDate: endDate || undefined,
+      paidOnly: true, // due invoices show here once they are marked paid
     }),
     placeholderData: (prev) => prev,
   })

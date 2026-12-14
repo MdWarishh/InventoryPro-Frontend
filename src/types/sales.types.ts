@@ -83,6 +83,7 @@ export interface SalesFilters {
   endDate?: string
   branchId?: string
   productId?: string
+  paidOnly?: boolean
 }
 
 // ── Analytics ─────────────────────────────────────────────────────────────────
