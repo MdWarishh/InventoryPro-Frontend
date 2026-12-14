@@ -3,7 +3,8 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createInvoice, getNextInvoiceNumber, getProductsInStock } from '@/services/invoice.service'
-import type { CreateInvoicePayload } from '@/types/invoices.types'
+import type { CreateInvoicePayload, InvoiceStatus, InvoiceType } from '@/types/invoices.types'
+import { InvoiceTypeSelect, InvoiceStatusSelect, PaymentStatusBox, statusHint } from '../_components/InvoiceTypeStatus'
 import { productsService } from '@/services/products.service'
 import { serialService } from '@/services/serial.service'
 import { dealersService } from '@/services/dealers.service'
@@ -135,6 +136,9 @@ const [showProductPicker, setShowProductPicker] = useState(false)
   const [paymentModes, setPaymentModes] = useState<string[]>(['Cash'])
   const [paymentMode,  setPaymentMode]  = useState<string>('Cash')
   const [invoiceNumber, setInvoiceNumber] = useState('')
+  const [invoiceType, setInvoiceType] = useState<InvoiceType>('TAX_INVOICE')
+  const [status, setStatus] = useState<InvoiceStatus>('PAID')
+  const billOfSupply = invoiceType === 'BILL_OF_SUPPLY'
 
   // Load dealers
   useEffect(() => {
@@ -237,7 +241,7 @@ const [showProductPicker, setShowProductPicker] = useState(false)
 
   // ── Totals — gstRate 0 wale items GST contribute nahi karenge ────────────
   const subtotal  = items.reduce((s, it) => s + it.sellingPrice * it.quantity, 0)
-  const gstAmount = items.reduce((s, it) => {
+  const gstAmount = billOfSupply ? 0 : items.reduce((s, it) => {
     if (!it.gstRate || it.gstRate <= 0) return s
     return s + (it.sellingPrice * it.quantity * it.gstRate) / 100
   }, 0)
@@ -495,6 +499,7 @@ const updateItem = (idx: number, field: keyof LineItem, val: number | string) =>
         clientRequestId: clientRequestId.current,
         notes: notes || undefined,
         paymentMode,
+        invoiceType, status,
         ...(selectedDealerId && { dealerId: selectedDealerId }),
         items: items.map(it => ({
           // Manual product ke liye productId null bhejo — backend handle karega
@@ -504,7 +509,7 @@ const updateItem = (idx: number, field: keyof LineItem, val: number | string) =>
           mrp:             it.mrp || undefined,     
           quantity:        it.quantity,
           sellingPrice:    it.sellingPrice,
-          gstRate:         it.gstRate,
+          gstRate:         billOfSupply ? 0 : it.gstRate,
           serialNumberIds: it.selectedSerialIds.length ? it.selectedSerialIds : undefined,
         })),
       }
@@ -602,7 +607,18 @@ const updateItem = (idx: number, field: keyof LineItem, val: number | string) =>
       <PlaceOfSupplySelect value={placeOfSupplyCode} branchDefault={branchPos} className={inputCls}
         onChange={code => { setPlaceOfSupplyCode(code); setPosTouched(true) }} />
     </div>
+    <div className="w-52">
+      <label className="block text-xs font-medium text-gray-500 mb-1">Invoice Type</label>
+      <InvoiceTypeSelect value={invoiceType} onChange={setInvoiceType} className={inputCls} />
+    </div>
+    <div className="w-52">
+      <label className="block text-xs font-medium text-gray-500 mb-1">Status</label>
+      <InvoiceStatusSelect value={status} onChange={setStatus} className={inputCls} />
+    </div>
   </div>
+  <p className="mt-2 text-[11px] text-gray-400">
+    {billOfSupply ? 'Bill of Supply: no GST is charged on this invoice. ' : ''}{statusHint(status)}
+  </p>
 </div>
 
           {/* Dealer (optional) */}
@@ -669,6 +685,7 @@ const updateItem = (idx: number, field: keyof LineItem, val: number | string) =>
                 )}
               </div>
             )}
+            {selectedDealer && <PaymentStatusBox value={status} onChange={setStatus} />}
           </div>
 
           {/* Customer */}
@@ -849,12 +866,14 @@ const updateItem = (idx: number, field: keyof LineItem, val: number | string) =>
 
                         {/* GST% */}
                         <div>
+                          {!billOfSupply && (<>
                           <label className="block text-xs font-medium text-gray-400 mb-1">GST%</label>
                           <input type="number" min={0} max={100}
                             value={item.gstRate}
                             onChange={e => updateItem(idx, 'gstRate', Number(e.target.value))}
                             className={`${inputCls} text-center`}
                           />
+                          </>)}
                         </div>
 
                         {/* Amount */}
@@ -1026,7 +1045,7 @@ const updateItem = (idx: number, field: keyof LineItem, val: number | string) =>
                   <span>Subtotal</span><span>₹{fmt(subtotal)}</span>
                 </div>
                 {/* ✅ Sirf wahi items GST row show karenge jinka gstRate > 0 */}
-                {items
+                {!billOfSupply && items
                   .filter(it => (it.productId || it.productName) && it.gstRate > 0)
                   .map((it, i) => (
                     <div key={i} className="flex justify-between text-gray-500 dark:text-gray-500 text-xs pl-2">
@@ -1084,7 +1103,7 @@ const updateItem = (idx: number, field: keyof LineItem, val: number | string) =>
               className="flex items-center gap-2 px-6 py-2.5 text-sm font-medium text-white
                 bg-indigo-600 hover:bg-indigo-700 rounded-lg transition-colors disabled:opacity-60">
               {submitting && <Loader2 size={15} className="animate-spin" />}
-              {submitting ? 'Creating...' : isDealerMode ? 'Create Dealer Invoice' : 'Create & View Invoice'}
+              {submitting ? 'Creating...' : status === 'DRAFT' ? 'Save Draft' : isDealerMode ? 'Create Dealer Invoice' : 'Create & View Invoice'}
             </button>
           </div>
 

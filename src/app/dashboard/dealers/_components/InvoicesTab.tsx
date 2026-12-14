@@ -8,7 +8,9 @@ import {
   IndianRupee, TrendingUp, Receipt, ArrowUpRight,
   MoreVertical, Download, Pencil, Trash2, CalendarDays, X,
 } from 'lucide-react'
-import { getAllInvoices, deleteInvoice } from '@/services/invoice.service'
+import { getAllInvoices, deleteInvoice, setInvoiceStatus } from '@/services/invoice.service'
+import { InvoiceStatusBadge, InvoiceStatusActions } from '@/app/dashboard/invoices/_components/InvoiceTypeStatus'
+import type { InvoiceStatus } from '@/types/invoices.types'
 import { dealersService } from '@/services/dealers.service'
 import type { Dealer, MainInvoice } from '@/types/dealers.types'
 import { Input } from '@/components/ui/input'
@@ -109,6 +111,22 @@ export default function InvoicesTab({ dealerId: dealerIdProp, dealer }: Invoices
     }
   }, [])
 
+  const [statusBusyId, setStatusBusyId] = useState<string | null>(null)
+  const handleSetStatus = useCallback(async (id: string, next: InvoiceStatus) => {
+    setStatusBusyId(id)
+    try {
+      const updated = await setInvoiceStatus(id, next)
+      setInvoices(prev => prev.map(inv => inv.id === id
+        ? { ...inv, status: updated.status, invoiceNumber: updated.invoiceNumber }
+        : inv))
+      loadInvoices() // a finalised draft now has real lines
+    } catch (e: any) {
+      alert(e?.response?.data?.message ?? 'Failed to update the invoice status.')
+    } finally {
+      setStatusBusyId(null)
+    }
+  }, [loadInvoices])
+
   const clearDateFilter = () => {
     setStartDate('')
     setEndDate('')
@@ -117,6 +135,7 @@ export default function InvoicesTab({ dealerId: dealerIdProp, dealer }: Invoices
   const totalInvoiced = invoices.reduce((s, inv) => s + (Number(inv.totalAmount) || 0), 0)
   const avgInvoice    = invoices.length ? totalInvoiced / invoices.length : 0
   const hasDateFilter = !!(startDate || endDate)
+  const dueTotal = invoices.filter(inv => inv.status === 'DUE').reduce((s, inv) => s + (Number(inv.totalAmount) || 0), 0)
 
   // ── Render ──────────────────────────────────────────────────────────────────
   return (
@@ -129,6 +148,9 @@ export default function InvoicesTab({ dealerId: dealerIdProp, dealer }: Invoices
           <StatPill icon={<Receipt size={12} />}     label="Invoices"       value={String(invoices.length)} accent="blue" />
           {invoices.length > 0 && (
             <StatPill icon={<TrendingUp size={12} />} label="Avg. value" value={fmt(avgInvoice)} accent="emerald" />
+          )}
+          {dueTotal > 0 && (
+            <StatPill icon={<IndianRupee size={12} />} label="Due (unpaid)" value={fmt(dueTotal)} accent="amber" />
           )}
         </div>
 
@@ -206,6 +228,8 @@ export default function InvoicesTab({ dealerId: dealerIdProp, dealer }: Invoices
               router={router}
               onDelete={handleDelete}
               isDeleting={deletingId === inv.id}
+              onSetStatus={handleSetStatus}
+              statusBusy={statusBusyId === inv.id}
             />
           ))}
         </div>
@@ -222,12 +246,13 @@ function StatPill({
   icon: React.ReactNode
   label: string
   value: string
-  accent: 'violet' | 'blue' | 'emerald'
+  accent: 'violet' | 'blue' | 'emerald' | 'amber'
 }) {
   const colors = {
     violet:  'bg-violet-50  text-violet-700  border-violet-100  dark:bg-violet-950/30 dark:text-violet-400 dark:border-violet-900',
     blue:    'bg-blue-50    text-blue-700    border-blue-100    dark:bg-blue-950/30   dark:text-blue-400   dark:border-blue-900',
     emerald: 'bg-emerald-50 text-emerald-700 border-emerald-100 dark:bg-emerald-950/30 dark:text-emerald-400 dark:border-emerald-900',
+    amber:   'bg-amber-50   text-amber-700   border-amber-100   dark:bg-amber-950/30   dark:text-amber-400   dark:border-amber-900',
   }
   return (
     <div className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium ${colors[accent]}`}>
@@ -442,14 +467,16 @@ function ActionDropdown({
 }
 
 function InvoiceRow({
-  inv, router, onDelete, isDeleting,
+  inv, router, onDelete, isDeleting, onSetStatus, statusBusy,
 }: {
   inv: MainInvoice
   router: ReturnType<typeof useRouter>
   onDelete: (id: string) => void
   isDeleting: boolean
+  onSetStatus: (id: string, next: InvoiceStatus) => void
+  statusBusy: boolean
 }) {
-  const itemCount = inv.stockOuts?.length ?? 0
+  const itemCount = inv.status === 'DRAFT' ? (inv.draftItems?.items?.length ?? 0) : (inv.stockOuts?.length ?? 0)
 
   const goToDetail = () => router.push(`/dashboard/invoices/${inv.id}`)
   const goToEdit   = () => router.push(`/dashboard/invoices/${inv.id}/edit`)
@@ -478,6 +505,12 @@ function InvoiceRow({
             <span className="font-mono text-sm font-bold text-primary leading-none">
               {inv.invoiceNumber}
             </span>
+            <InvoiceStatusBadge status={inv.status} />
+            {inv.invoiceType === 'BILL_OF_SUPPLY' && (
+              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-sky-100 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300">
+                Bill of Supply
+              </span>
+            )}
             {inv.paymentMode && (
               <span className="text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded-md bg-muted text-muted-foreground">
                 {inv.paymentMode}
@@ -495,6 +528,10 @@ function InvoiceRow({
       </div>
 
       <div className="flex items-center gap-3 shrink-0">
+        {inv.status && inv.status !== 'PAID' && (
+          <InvoiceStatusActions compact status={inv.status} busy={statusBusy}
+            onChange={next => onSetStatus(inv.id, next)} />
+        )}
         <div className="text-right cursor-pointer" onClick={goToDetail}>
           <div className="text-sm font-bold text-foreground tabular-nums">{fmt(inv.totalAmount)}</div>
           {(inv.gstAmount ?? 0) > 0 && (

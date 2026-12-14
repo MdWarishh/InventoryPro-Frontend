@@ -3,6 +3,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import type { Invoice, StockOut } from '@/types/invoices.types'
 import { placeOfSupplyLabel } from '@/lib/gstStates'
+import { invoiceHeading } from './InvoiceTypeStatus'
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 const ones = ['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine',
@@ -126,7 +127,7 @@ function Header({ invoice }: { invoice: Invoice }) {
         {s?.website && <div style={{ color: '#333' }}>{s.website}</div>}
       </div>
       <div style={{ flexShrink: 0, alignSelf: 'flex-end', paddingBottom: '6px' }}>
-        <span style={{ fontSize: '26px', fontWeight: 800, letterSpacing: '0.5px', color: '#111' }}>TAX INVOICE</span>
+        <span style={{ fontSize: '26px', fontWeight: 800, letterSpacing: '0.5px', color: '#111' }}>{invoiceHeading(invoice)}</span>
       </div>
     </div>
   )

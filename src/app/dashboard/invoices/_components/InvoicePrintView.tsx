@@ -3,6 +3,7 @@
 import { Printer } from 'lucide-react'
 import type { Invoice } from '@/types/invoices.types'
 import { placeOfSupplyLabel } from '@/lib/gstStates'
+import { invoiceHeading } from './InvoiceTypeStatus'
 
 interface Props {
   invoice: Invoice
@@ -128,7 +129,7 @@ export default function InvoicePrintView({ invoice }: Props) {
               className="text-2xl font-black tracking-widest uppercase"
               style={{ color: primaryColor }}
             >
-              TAX INVOICE
+              {invoiceHeading(invoice)}
             </p>
           </div>
         </div>

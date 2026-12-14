@@ -1,5 +1,5 @@
 import api from '@/lib/axios'
-import type { CreateInvoicePayload, Invoice, PaginatedInvoices } from '@/types/invoices.types'
+import type { CreateInvoicePayload, Invoice, InvoiceStatus, InvoiceType, PaginatedInvoices } from '@/types/invoices.types'
 import { stockService } from '@/services/stock-transfer.service'
 
 // Re-export for invoice page — sirf stock > 0 wale products
@@ -15,6 +15,9 @@ export const getAllInvoices = async (params?: {
   startDate?: string
   endDate?: string
   labelId?: string 
+  dealerId?: string
+  status?: InvoiceStatus
+  invoiceType?: InvoiceType
 }): Promise<PaginatedInvoices> => {
   const { data } = await api.get('/invoices', { params })
   return { invoices: data.data, pagination: data.pagination }
@@ -65,6 +68,7 @@ export const exportInvoicesExcel = async (params: {
   startDate?: string
   endDate?: string
   labelId?: string
+  status?: InvoiceStatus
 }): Promise<{ count: number; truncated: boolean }> => {
   const res = await api.get('/invoices/export', { params, responseType: 'blob' })
   const disposition = String(res.headers['content-disposition'] ?? '')
@@ -81,6 +85,22 @@ export const exportInvoicesExcel = async (params: {
     count: Number(res.headers['x-export-count'] ?? 0),
     truncated: String(res.headers['x-export-truncated']) === 'true',
   }
+}
+
+// PATCH /api/invoices/:id/status — mark paid / due, or finalise a draft
+export const setInvoiceStatus = async (id: string, status: InvoiceStatus): Promise<Invoice> => {
+  const { data } = await api.patch(`/invoices/${id}/status`, { status })
+  return data.data
+}
+
+export const INVOICE_TYPE_LABEL: Record<InvoiceType, string> = {
+  TAX_INVOICE: 'Tax Invoice',
+  BILL_OF_SUPPLY: 'Bill of Supply',
+}
+export const INVOICE_STATUS_LABEL: Record<InvoiceStatus, string> = {
+  PAID: 'Paid',
+  DUE: 'Due',
+  DRAFT: 'Draft',
 }
 
 // DELETE /api/invoices/:id

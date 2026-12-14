@@ -7,7 +7,8 @@ import { getInvoiceById, updateInvoice, getProductsInStock } from '@/services/in
 import { useQueryClient } from '@tanstack/react-query'
 import { broadcastInventoryChanged } from '@/hooks/useInventoryRefresh'
 import { newUid, endOfMonthYMD, isoToYMD, moveIndex, useRowReorder, RowReorderControls } from '../../_components/invoiceLineUtils'
-import type { CreateInvoicePayload, Invoice } from '@/types/invoices.types'
+import type { CreateInvoicePayload, Invoice, InvoiceStatus, InvoiceType } from '@/types/invoices.types'
+import { InvoiceTypeSelect, InvoiceStatusSelect, PaymentStatusBox, statusHint } from '../../_components/InvoiceTypeStatus'
 import { serialService } from '@/services/serial.service'
 import { dealersService } from '@/services/dealers.service'
 import { useAuthStore } from '@/store/auth.store'
@@ -118,6 +119,10 @@ const [unbilledLoading, setUnbilledLoading] = useState(false)
 const [assignedProducts, setAssignedProducts] = useState<AssignedProduct[]>([])
 const [showProductPicker, setShowProductPicker] = useState(false)
 const [invoiceNumber, setInvoiceNumber] = useState('')
+  const [invoiceType, setInvoiceType] = useState<InvoiceType>('TAX_INVOICE')
+  const [status, setStatus] = useState<InvoiceStatus>('PAID')
+  const billOfSupply = invoiceType === 'BILL_OF_SUPPLY'
+  const wasDraft = invoice?.status === 'DRAFT'
 
   const fmt = (n: number) => new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2 }).format(n)
 
@@ -157,7 +162,10 @@ const [invoiceNumber, setInvoiceNumber] = useState('')
         setDiscount(inv.discount ?? 0)
         setNotes(inv.notes ?? '')
         setPaymentMode(inv.paymentMode ?? 'Cash')
-        setInvoiceNumber(inv.invoiceNumber ?? '')
+        // A draft's temporary DRAFT-… number is not a real one: leave the box empty (auto number).
+        setInvoiceNumber(inv.status === 'DRAFT' && (inv.invoiceNumber ?? '').startsWith('DRAFT-') ? '' : (inv.invoiceNumber ?? ''))
+        setInvoiceType(inv.invoiceType ?? 'TAX_INVOICE')
+        setStatus(inv.status ?? 'PAID')
 
         if (inv.date) {
           setDate(new Date(inv.date).toISOString().split('T')[0])
@@ -323,7 +331,8 @@ const filteredDealers = dealers.filter(d =>
             createdAt: '',
             updatedAt: '',
           }))
-          availableSerials = [...alreadyUsedAsSerialNumbers, ...avail]
+          // a draft's serials are still AVAILABLE, so they come back in `avail` too
+          availableSerials = [...alreadyUsedAsSerialNumbers, ...avail.filter(a => !alreadySelectedIds.includes(a.id))]
         } catch {
           availableSerials = so.serialNumbers.map(sn => ({
             id: sn.id,
@@ -457,7 +466,7 @@ const prefillDealerItems = async (inv: Invoice) => {
 
   // ── Derived totals ────────────────────────────────────────────────────────
   const subtotal  = items.reduce((s, it) => s + it.sellingPrice * it.quantity, 0)
-  const gstAmount = items.reduce((s, it) => s + (it.sellingPrice * it.quantity * (it.gstRate || 0)) / 100, 0)
+  const gstAmount = billOfSupply ? 0 : items.reduce((s, it) => s + (it.sellingPrice * it.quantity * (it.gstRate || 0)) / 100, 0)
   const total     = subtotal + gstAmount - discount
 
   // ── Product search handlers (normal mode only) ────────────────────────────
@@ -664,6 +673,7 @@ const updateItem = (idx: number, field: keyof LineItem, val: number | string) =>
   ...(dueDate && { dueDate }),
   notes: notes || undefined,
   paymentMode,
+  invoiceType, status,
   ...(selectedDealerId && { dealerId: selectedDealerId }),
   items: items.map(it => ({
     productId:       it.productId || null,
@@ -672,7 +682,7 @@ const updateItem = (idx: number, field: keyof LineItem, val: number | string) =>
     mrp:             it.mrp || undefined,
     quantity:        it.quantity,
     sellingPrice:    it.sellingPrice,
-    gstRate:         it.gstRate,
+    gstRate:         billOfSupply ? 0 : it.gstRate,
     serialNumberIds: it.selectedSerialIds.length ? it.selectedSerialIds : undefined,
   })),
 }
@@ -761,6 +771,7 @@ const updateItem = (idx: number, field: keyof LineItem, val: number | string) =>
         )}
       </div>
     )}
+    {selectedDealer && <PaymentStatusBox value={status} onChange={setStatus} />}
   </div>
 )}
 
@@ -790,7 +801,8 @@ const updateItem = (idx: number, field: keyof LineItem, val: number | string) =>
     </div>
     <div className="w-52">
       <label className="block text-xs font-medium text-gray-500 mb-1">Invoice Number</label>
-      <input value={invoiceNumber} onChange={e => setInvoiceNumber(e.target.value)} className={inputCls} />
+      <input value={invoiceNumber} onChange={e => setInvoiceNumber(e.target.value)} className={inputCls}
+        placeholder={wasDraft ? 'Auto-generated when finalised' : undefined} />
     </div>
     <div className="w-72">
       <label className="block text-xs font-medium text-gray-500 mb-1">
@@ -799,7 +811,18 @@ const updateItem = (idx: number, field: keyof LineItem, val: number | string) =>
       <PlaceOfSupplySelect value={placeOfSupplyCode} onChange={setPlaceOfSupplyCode} className={inputCls}
         branchDefault={placeOfSupplyLabel({}, (invoice as any)?.branch?.settings)} />
     </div>
+    <div className="w-52">
+      <label className="block text-xs font-medium text-gray-500 mb-1">Invoice Type</label>
+      <InvoiceTypeSelect value={invoiceType} onChange={setInvoiceType} className={inputCls} />
+    </div>
+    <div className="w-52">
+      <label className="block text-xs font-medium text-gray-500 mb-1">Status</label>
+      <InvoiceStatusSelect value={status} onChange={setStatus} className={inputCls} allowDraft={wasDraft} />
+    </div>
   </div>
+  <p className="mt-2 text-[11px] text-gray-400">
+    {billOfSupply ? 'Bill of Supply: no GST is charged on this invoice. ' : ''}{statusHint(status)}
+  </p>
 </div>
 
           {/* Customer */}
@@ -977,6 +1000,7 @@ const updateItem = (idx: number, field: keyof LineItem, val: number | string) =>
 
                     {/* GST% */}
                     <div>
+                      {!billOfSupply && (<>
                       <label className="block text-xs font-medium text-gray-400 mb-1">GST%</label>
                       <input
                         type="number" min={0} max={100}
@@ -984,6 +1008,7 @@ const updateItem = (idx: number, field: keyof LineItem, val: number | string) =>
                         onChange={e => updateItem(idx, 'gstRate', Number(e.target.value))}
                         className={`${inputCls} text-center`}
                       />
+                      </>)}
                     </div>
 
                     {/* Amount */}
@@ -1133,16 +1158,18 @@ const updateItem = (idx: number, field: keyof LineItem, val: number | string) =>
                 <div className="flex justify-between text-gray-600 dark:text-gray-400">
                   <span>Subtotal</span><span>₹{fmt(subtotal)}</span>
                 </div>
-                {items.filter(it => (it.productId || it.productName) && it.gstRate > 0).map((it, i) => (
+                {!billOfSupply && items.filter(it => (it.productId || it.productName) && it.gstRate > 0).map((it, i) => (
                   <div key={i} className="flex justify-between text-gray-500 dark:text-gray-500 text-xs pl-2">
                     <span className="truncate max-w-[160px]">GST {it.gstRate}% · {it.productName || 'Item'}</span>
                     <span>₹{fmt((it.sellingPrice * it.quantity * it.gstRate) / 100)}</span>
                   </div>
                 ))}
+                {!billOfSupply && (
                 <div className="flex justify-between text-gray-600 dark:text-gray-400 font-medium">
                   <span>Total GST</span>
                   <span className="text-orange-600 dark:text-orange-400">₹{fmt(gstAmount)}</span>
                 </div>
+                )}
                 <div className="flex justify-between items-center text-gray-600 dark:text-gray-400">
                   <span>Discount</span>
                   <input
@@ -1196,7 +1223,7 @@ const updateItem = (idx: number, field: keyof LineItem, val: number | string) =>
                 bg-indigo-600 hover:bg-indigo-700 rounded-lg transition-colors disabled:opacity-60"
             >
               {submitting && <Loader2 size={15} className="animate-spin" />}
-              {submitting ? 'Saving...' : 'Save Changes'}
+              {submitting ? 'Saving...' : wasDraft && status !== 'DRAFT' ? 'Finalise Invoice' : 'Save Changes'}
             </button>
           </div>
 

@@ -56,8 +56,14 @@ export interface Label {
   isActive?: boolean
 }
 
+export type InvoiceType = 'TAX_INVOICE' | 'BILL_OF_SUPPLY'
+export type InvoiceStatus = 'PAID' | 'DUE' | 'DRAFT'
+
 export interface Invoice {
   id: string
+  invoiceType?: InvoiceType
+  status?: InvoiceStatus
+  paidAt?: string | null
   invoiceNumber: string
   branchId: string
   date: string
@@ -127,6 +133,8 @@ export interface CreateInvoiceItem {
 
 export interface CreateInvoicePayload {
   branchId: string
+  invoiceType?: InvoiceType
+  status?: InvoiceStatus
   customerName: string
   customerPhone?: string
   customerEmail?: string

@@ -5,7 +5,8 @@ import { Pencil, Trash2, Loader2, Building2, MoreVertical, Download, Eye, Tag, C
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { downloadInvoicePDF } from '@/lib/invoicePdf'
 import { openInvoiceWhatsApp } from '@/lib/invoiceWhatsApp'
-import type { Label } from '@/types/invoices.types'
+import type { InvoiceStatus, InvoiceType, Label } from '@/types/invoices.types'
+import { InvoiceStatusBadge, InvoiceStatusActions } from './InvoiceTypeStatus'
 // ── WhatsApp SVG Icon ─────────────────────────────────────────────────────────
 function WhatsAppIcon({ size = 14 }: { size?: number }) {
   return (
@@ -35,6 +36,8 @@ export interface InvoiceRow {
   dealerId?: string | null
   dealer?: { id: string; name: string } | null
   label?: Label | null                      // 👈 naya
+  status?: InvoiceStatus
+  invoiceType?: InvoiceType
   stockOuts: StockOutSummary[]
 }
 
@@ -49,6 +52,8 @@ interface Props {
   onToggleSelect: (id: string) => void                      // 👈 naya
   onToggleSelectAll: () => void                             // 👈 naya
   onAssignLabel: (invoiceId: string, labelId: string | null) => void  // 👈 naya
+  onSetStatus?: (invoiceId: string, status: InvoiceStatus) => void
+  statusBusyId?: string | null
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -269,6 +274,7 @@ function ActionDropdown({ inv, onDelete, isDeleting, onView, onEdit, labels, onA
 export default function InvoiceTable({
   invoices, onDelete, deletingId, currentPage, limit,
   labels, selectedIds, onToggleSelect, onToggleSelectAll, onAssignLabel,
+  onSetStatus, statusBusyId,
 }: Props) {
   const router = useRouter()
 
@@ -304,7 +310,7 @@ export default function InvoiceTable({
             <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-widest text-gray-500 dark:text-gray-400 w-[140px]">Invoice #</th>
             <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-widest text-gray-500 dark:text-gray-400">Customer</th>
             <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-widest text-gray-500 dark:text-gray-400 w-[190px]">Items</th>
-            <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-widest text-gray-500 dark:text-gray-400 w-[100px]">Payment</th>
+            <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-widest text-gray-500 dark:text-gray-400 w-[150px]">Payment</th>
             <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-widest text-gray-500 dark:text-gray-400 w-[130px]">Amount</th>
             <th className="px-4 py-3 w-[52px]" />
           </tr>
@@ -349,6 +355,12 @@ export default function InvoiceTable({
                         <Building2 size={9} /> Dealer
                       </span>
                     )}
+                    {inv.invoiceType === 'BILL_OF_SUPPLY' && (
+                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full whitespace-nowrap
+                        bg-sky-100 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300">
+                        Bill of Supply
+                      </span>
+                    )}
                     {inv.label && (
                       <span
                         className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full whitespace-nowrap"
@@ -377,10 +389,19 @@ export default function InvoiceTable({
                   </span>
                 </td>
                 <td className="px-4 py-3.5 whitespace-nowrap">
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium
-                    bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300">
-                    {inv.paymentMode ?? 'Cash'}
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <InvoiceStatusBadge status={inv.status} />
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium
+                      bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300">
+                      {inv.paymentMode ?? 'Cash'}
+                    </span>
+                  </div>
+                  {onSetStatus && inv.status && inv.status !== 'PAID' && (
+                    <div className="mt-1.5" onClick={e => e.stopPropagation()}>
+                      <InvoiceStatusActions compact status={inv.status} busy={statusBusyId === inv.id}
+                        onChange={next => onSetStatus(inv.id, next)} />
+                    </div>
+                  )}
                 </td>
                 <td className="px-4 py-3.5 text-right whitespace-nowrap">
                   <span className="font-semibold text-gray-900 dark:text-white">

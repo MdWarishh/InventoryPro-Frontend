@@ -199,6 +199,9 @@ export interface MainInvoice {
   paymentMode?: string
   date: string
   createdAt: string
+  status?: 'PAID' | 'DUE' | 'DRAFT'
+  invoiceType?: 'TAX_INVOICE' | 'BILL_OF_SUPPLY'
+  draftItems?: { items?: unknown[] } | null
   stockOuts: MainInvoiceStockOut[]
 }
 

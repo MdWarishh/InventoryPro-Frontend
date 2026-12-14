@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
-import { getInvoiceById, deleteInvoice } from '@/services/invoice.service'
+import { getInvoiceById, deleteInvoice, setInvoiceStatus } from '@/services/invoice.service'
+import { InvoiceStatusBadge, InvoiceStatusActions } from '../_components/InvoiceTypeStatus'
+import type { InvoiceStatus } from '@/types/invoices.types'
 import type { Invoice } from '@/types/invoices.types'
 import { Printer, ChevronLeft, Loader2, Pencil, Trash2, AlertTriangle } from 'lucide-react'
 import InvoiceDocument from '../_components/InvoiceDocument'
@@ -85,6 +87,18 @@ export default function InvoiceDetailPage() {
     getInvoiceById(id).then(setInvoice).catch(console.error).finally(() => setLoading(false))
   }, [id])
 
+  const [statusBusy, setStatusBusy] = useState(false)
+  const handleStatus = async (next: InvoiceStatus) => {
+    setStatusBusy(true)
+    try {
+      setInvoice(await setInvoiceStatus(id, next))
+    } catch (e: any) {
+      alert(e?.response?.data?.message ?? 'Failed to update the invoice status.')
+    } finally {
+      setStatusBusy(false)
+    }
+  }
+
   const handleDeleteConfirm = async () => {
     setDeleting(true)
     try {
@@ -135,6 +149,8 @@ export default function InvoiceDetailPage() {
         </span>
 
         <div className="flex items-center gap-2">
+          <InvoiceStatusBadge status={invoice.status} />
+          <InvoiceStatusActions status={invoice.status} busy={statusBusy} onChange={handleStatus} />
           {/* Delete */}
           <button
             onClick={() => setShowDeleteDialog(true)}

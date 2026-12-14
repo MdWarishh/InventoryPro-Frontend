@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { getAllInvoices, deleteInvoice, bulkAssignLabel, exportInvoicesExcel } from '@/services/invoice.service'
+import { getAllInvoices, deleteInvoice, bulkAssignLabel, exportInvoicesExcel, setInvoiceStatus } from '@/services/invoice.service'
+import type { InvoiceStatus } from '@/types/invoices.types'
 import { toast } from 'sonner'
 import { getAllLabels } from '@/services/labels.service'
 import type { Invoice, Label } from '@/types/invoices.types'
@@ -57,6 +58,8 @@ export default function InvoicesPage() {
   const [endDate,     setEndDate]     = useState('')
   const [page,        setPage]        = useState(1)
   const [labelId,     setLabelId]     = useState('')
+  const [statusFilter, setStatusFilter] = useState<'' | InvoiceStatus>('')
+  const [statusBusyId, setStatusBusyId] = useState<string | null>(null)
   const [pagination,  setPagination]  = useState({ total: 0, pages: 1, page: 1, limit: 20 })
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null)
   const [deletingId,     setDeletingId]     = useState<string | null>(null)
@@ -82,6 +85,7 @@ export default function InvoicesPage() {
         page, limit: 20, search, startDate, endDate,
         branchId: globalBranchId || undefined,
         labelId: labelId || undefined,
+        status: statusFilter || undefined,
       })
       setInvoices(res.invoices)
       setPagination(res.pagination)
@@ -91,7 +95,7 @@ export default function InvoicesPage() {
     } finally {
       setLoading(false)
     }
-  }, [page, search, startDate, endDate, globalBranchId, labelId])
+  }, [page, search, startDate, endDate, globalBranchId, labelId, statusFilter])
 
   useEffect(() => { fetchInvoices() }, [fetchInvoices])
 
@@ -103,6 +107,7 @@ export default function InvoicesPage() {
     setStartDate('')
     setEndDate('')
     setLabelId('')
+    setStatusFilter('')
   }, [globalBranchId])
 
   const [exporting, setExporting] = useState(false)
@@ -113,6 +118,7 @@ export default function InvoicesPage() {
       const { count, truncated } = await exportInvoicesExcel({
         search: search || undefined, startDate: startDate || undefined, endDate: endDate || undefined,
         branchId: globalBranchId || undefined, labelId: labelId || undefined,
+        status: statusFilter || undefined,
       })
       if (truncated) toast.warning(`Exported the latest ${count} invoices (limit reached). Narrow the date range for the rest.`)
       else toast.success(`Exported ${count} invoice${count === 1 ? '' : 's'}.`)
@@ -126,7 +132,23 @@ export default function InvoicesPage() {
   const handleSearch = () => { setSearch(searchInput); setPage(1) }
   const handleReset  = () => {
     setSearch(''); setSearchInput('')
-    setStartDate(''); setEndDate(''); setLabelId(''); setPage(1)
+    setStartDate(''); setEndDate(''); setLabelId(''); setStatusFilter(''); setPage(1)
+  }
+
+  const handleSetStatus = async (id: string, next: InvoiceStatus) => {
+    setStatusBusyId(id)
+    try {
+      const updated = await setInvoiceStatus(id, next)
+      if (statusFilter && updated.status !== statusFilter) fetchInvoices()
+      else setInvoices(prev => prev.map(inv => inv.id === id
+        ? { ...inv, status: updated.status, invoiceNumber: updated.invoiceNumber, paidAt: updated.paidAt }
+        : inv))
+      toast.success(next === 'PAID' ? 'Marked as paid.' : 'Draft finalised as due.')
+    } catch (e: any) {
+      toast.error(e?.response?.data?.message ?? 'Failed to update the invoice status.')
+    } finally {
+      setStatusBusyId(null)
+    }
   }
 
   const handleDeleteClick   = (id: string) => setDeleteTargetId(id)
@@ -253,6 +275,14 @@ export default function InvoicesPage() {
                 onChange={(id) => { setLabelId(id); setPage(1) }}
                 branchId={globalBranchId || undefined}
               />
+              <select value={statusFilter}
+                onChange={e => { setStatusFilter(e.target.value as '' | InvoiceStatus); setPage(1) }}
+                className="px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="">All status</option>
+                <option value="PAID">Paid</option>
+                <option value="DUE">Due</option>
+                <option value="DRAFT">Draft</option>
+              </select>
               <input type="date" value={startDate}
                 onChange={e => { setStartDate(e.target.value); setPage(1) }}
                 className="px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -262,7 +292,7 @@ export default function InvoicesPage() {
                 onChange={e => { setEndDate(e.target.value); setPage(1) }}
                 className="px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
-              {(search || startDate || endDate || labelId) && (
+              {(search || startDate || endDate || labelId || statusFilter) && (
                 <button onClick={handleReset} title="Clear filters"
                   className="p-2 text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 transition-colors">
                   <RefreshCw size={15} />
@@ -318,7 +348,7 @@ export default function InvoicesPage() {
             <div className="flex flex-col items-center justify-center py-28 text-gray-400">
               <FileText size={40} className="mb-3 opacity-30" />
               <p className="text-sm font-medium">No invoices found</p>
-              {(search || startDate || endDate || labelId) && (
+              {(search || startDate || endDate || labelId || statusFilter) && (
                 <button onClick={handleReset} className="mt-2 text-xs text-indigo-500 hover:underline">
                   Clear filters
                 </button>
@@ -336,6 +366,8 @@ export default function InvoicesPage() {
               onToggleSelect={toggleSelect}
               onToggleSelectAll={toggleSelectAll}
               onAssignLabel={handleAssignLabel}
+              onSetStatus={handleSetStatus}
+              statusBusyId={statusBusyId}
             />
           )}
 
