@@ -278,6 +278,7 @@ export interface HistoryFilters {
   limit?: number
   startDate?: string
   endDate?: string
+  status?: 'PAID' | 'DUE' | 'DRAFT'
 }
 
 // ✅ UPDATED — matches getDealersOverviewStats response exactly
@@ -287,6 +288,8 @@ export interface DealersOverviewStats {
   allProfit: number               // all-time profit, clamp 0
   productsInHand: number
   lowStockItems: number
+  totalDueAmount?: number
+  dueInvoiceCount?: number
 }
 
 export interface DealersOverviewStatsRes {

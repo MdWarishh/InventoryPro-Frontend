@@ -8,9 +8,8 @@ import {
   IndianRupee, TrendingUp, Receipt, ArrowUpRight,
   MoreVertical, Download, Pencil, Trash2, CalendarDays, X,
 } from 'lucide-react'
-import { getAllInvoices, deleteInvoice, setInvoiceStatus } from '@/services/invoice.service'
-import { InvoiceStatusBadge, InvoiceStatusActions } from '@/app/dashboard/invoices/_components/InvoiceTypeStatus'
-import type { InvoiceStatus } from '@/types/invoices.types'
+import { getAllInvoices, deleteInvoice } from '@/services/invoice.service'
+import { InvoiceStatusBadge } from '@/app/dashboard/invoices/_components/InvoiceTypeStatus'
 import { dealersService } from '@/services/dealers.service'
 import type { Dealer, MainInvoice } from '@/types/dealers.types'
 import { Input } from '@/components/ui/input'
@@ -111,22 +110,6 @@ export default function InvoicesTab({ dealerId: dealerIdProp, dealer }: Invoices
     }
   }, [])
 
-  const [statusBusyId, setStatusBusyId] = useState<string | null>(null)
-  const handleSetStatus = useCallback(async (id: string, next: InvoiceStatus) => {
-    setStatusBusyId(id)
-    try {
-      const updated = await setInvoiceStatus(id, next)
-      setInvoices(prev => prev.map(inv => inv.id === id
-        ? { ...inv, status: updated.status, invoiceNumber: updated.invoiceNumber }
-        : inv))
-      loadInvoices() // a finalised draft now has real lines
-    } catch (e: any) {
-      alert(e?.response?.data?.message ?? 'Failed to update the invoice status.')
-    } finally {
-      setStatusBusyId(null)
-    }
-  }, [loadInvoices])
-
   const clearDateFilter = () => {
     setStartDate('')
     setEndDate('')
@@ -135,7 +118,6 @@ export default function InvoicesTab({ dealerId: dealerIdProp, dealer }: Invoices
   const totalInvoiced = invoices.reduce((s, inv) => s + (Number(inv.totalAmount) || 0), 0)
   const avgInvoice    = invoices.length ? totalInvoiced / invoices.length : 0
   const hasDateFilter = !!(startDate || endDate)
-  const dueTotal = invoices.filter(inv => inv.status === 'DUE').reduce((s, inv) => s + (Number(inv.totalAmount) || 0), 0)
 
   // ── Render ──────────────────────────────────────────────────────────────────
   return (
@@ -148,9 +130,6 @@ export default function InvoicesTab({ dealerId: dealerIdProp, dealer }: Invoices
           <StatPill icon={<Receipt size={12} />}     label="Invoices"       value={String(invoices.length)} accent="blue" />
           {invoices.length > 0 && (
             <StatPill icon={<TrendingUp size={12} />} label="Avg. value" value={fmt(avgInvoice)} accent="emerald" />
-          )}
-          {dueTotal > 0 && (
-            <StatPill icon={<IndianRupee size={12} />} label="Due (unpaid)" value={fmt(dueTotal)} accent="amber" />
           )}
         </div>
 
@@ -228,8 +207,6 @@ export default function InvoicesTab({ dealerId: dealerIdProp, dealer }: Invoices
               router={router}
               onDelete={handleDelete}
               isDeleting={deletingId === inv.id}
-              onSetStatus={handleSetStatus}
-              statusBusy={statusBusyId === inv.id}
             />
           ))}
         </div>
@@ -467,14 +444,12 @@ function ActionDropdown({
 }
 
 function InvoiceRow({
-  inv, router, onDelete, isDeleting, onSetStatus, statusBusy,
+  inv, router, onDelete, isDeleting,
 }: {
   inv: MainInvoice
   router: ReturnType<typeof useRouter>
   onDelete: (id: string) => void
   isDeleting: boolean
-  onSetStatus: (id: string, next: InvoiceStatus) => void
-  statusBusy: boolean
 }) {
   const itemCount = inv.status === 'DRAFT' ? (inv.draftItems?.items?.length ?? 0) : (inv.stockOuts?.length ?? 0)
 
@@ -528,10 +503,6 @@ function InvoiceRow({
       </div>
 
       <div className="flex items-center gap-3 shrink-0">
-        {inv.status && inv.status !== 'PAID' && (
-          <InvoiceStatusActions compact status={inv.status} busy={statusBusy}
-            onChange={next => onSetStatus(inv.id, next)} />
-        )}
         <div className="text-right cursor-pointer" onClick={goToDetail}>
           <div className="text-sm font-bold text-foreground tabular-nums">{fmt(inv.totalAmount)}</div>
           {(inv.gstAmount ?? 0) > 0 && (

@@ -8,7 +8,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { broadcastInventoryChanged } from '@/hooks/useInventoryRefresh'
 import { newUid, endOfMonthYMD, isoToYMD, moveIndex, useRowReorder, RowReorderControls } from '../../_components/invoiceLineUtils'
 import type { CreateInvoicePayload, Invoice, InvoiceStatus, InvoiceType } from '@/types/invoices.types'
-import { InvoiceTypeSelect, InvoiceStatusSelect, PaymentStatusBox, statusHint } from '../../_components/InvoiceTypeStatus'
+import { InvoiceTypeSelect, InvoiceStatusSelect, statusHint } from '../../_components/InvoiceTypeStatus'
 import { serialService } from '@/services/serial.service'
 import { dealersService } from '@/services/dealers.service'
 import { useAuthStore } from '@/store/auth.store'
@@ -771,7 +771,6 @@ const updateItem = (idx: number, field: keyof LineItem, val: number | string) =>
         )}
       </div>
     )}
-    {selectedDealer && <PaymentStatusBox value={status} onChange={setStatus} />}
   </div>
 )}
 

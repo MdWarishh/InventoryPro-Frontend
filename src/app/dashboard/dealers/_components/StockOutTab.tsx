@@ -1,8 +1,12 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
-import { TrendingUp, AlertCircle, IndianRupee, Hash, Package, BarChart3, Tag, FileText, CalendarDays } from 'lucide-react'
+import { TrendingUp, AlertCircle, IndianRupee, Hash, Package, BarChart3, Tag, FileText, CalendarDays, Clock } from 'lucide-react'
+import Link from 'next/link'
 import { dealersService } from '@/services/dealers.service'
+import { setInvoiceStatus } from '@/services/invoice.service'
+import { InvoiceStatusActions } from '@/app/dashboard/invoices/_components/InvoiceTypeStatus'
+import type { MainInvoice } from '@/types/dealers.types'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -45,6 +49,9 @@ export default function StockOutTab({ dealerId }: Props) {
   })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  // This dealer's unpaid (DUE) invoices — stock is out, payment not received yet
+  const [dueInvoices, setDueInvoices] = useState<MainInvoice[]>([])
+  const [payingId, setPayingId] = useState<string | null>(null)
 
   // ✅ Invoice date filter
   const [startDate, setStartDate] = useState('')
@@ -55,13 +62,17 @@ export default function StockOutTab({ dealerId }: Props) {
       setLoading(true)
       setError(null)
 
-      const [invoicesRes, salesStatsRes] = await Promise.all([
+      const [invoicesRes, salesStatsRes, dueRes] = await Promise.all([
         dealersService.getMainInvoices(dealerId, { limit: 500, startDate: startDate || undefined, endDate: endDate || undefined }),
         dealersService.getSalesStats(dealerId),
+        dealersService.getMainInvoices(dealerId, { limit: 500, status: 'DUE' }),
       ])
+      setDueInvoices(dueRes.data.invoices ?? [])
 
       const combined: SaleRow[] = []
       for (const inv of invoicesRes.data.invoices) {
+        // Due and draft invoices are not sales yet — due ones are listed in the Due section.
+        if (inv.status && inv.status !== 'PAID') continue
         for (const so of inv.stockOuts) {
           combined.push({
             id:            `inv_${inv.id}_${so.id}`,
@@ -88,6 +99,19 @@ export default function StockOutTab({ dealerId }: Props) {
   }, [dealerId, startDate, endDate])
 
   useEffect(() => { load() }, [load])
+
+  const markPaid = async (id: string) => {
+    setPayingId(id)
+    try {
+      await setInvoiceStatus(id, 'PAID')
+      await load()
+    } catch (e: any) {
+      alert(e?.response?.data?.message ?? 'Failed to mark the invoice as paid.')
+    } finally {
+      setPayingId(null)
+    }
+  }
+  const totalDue = dueInvoices.reduce((s, inv) => s + (Number(inv.totalAmount) || 0), 0)
 
   const fmt = (n: number) =>
     new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n)
@@ -176,6 +200,61 @@ export default function StockOutTab({ dealerId }: Props) {
         </Card>
       </div>
 
+      {/* Due — this dealer's unpaid invoices */}
+      <Card className="border-amber-200 dark:border-amber-900">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm font-semibold flex items-center justify-between gap-2 flex-wrap">
+            <span className="flex items-center gap-2">
+              <Clock className="w-4 h-4 text-amber-500" />
+              Due (payment pending)
+            </span>
+            <span className="text-amber-600 dark:text-amber-400 tabular-nums">{fmt(totalDue)}</span>
+          </CardTitle>
+          <CardDescription className="text-xs">
+            Stock is already out for these invoices. They count in revenue only after you mark them paid.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className={dueInvoices.length ? 'p-0' : 'pt-0'}>
+          {!dueInvoices.length ? (
+            <p className="text-sm text-muted-foreground">Nothing due for this dealer.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/40 hover:bg-muted/40">
+                    <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground w-28">Date</TableHead>
+                    <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Invoice No.</TableHead>
+                    <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Customer</TableHead>
+                    <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground text-right">Amount</TableHead>
+                    <TableHead className="w-32" />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {dueInvoices.map(inv => (
+                    <TableRow key={inv.id} className="hover:bg-muted/30">
+                      <TableCell className="text-sm tabular-nums text-muted-foreground">{fmtDate(inv.date)}</TableCell>
+                      <TableCell>
+                        <Link href={`/dashboard/invoices/${inv.id}`}
+                          className="font-mono text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+                          {inv.invoiceNumber}
+                        </Link>
+                      </TableCell>
+                      <TableCell className="text-sm">{inv.customerName}</TableCell>
+                      <TableCell className="text-right tabular-nums text-sm font-semibold text-amber-600 dark:text-amber-400">
+                        {fmt(inv.totalAmount)}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <InvoiceStatusActions compact status="DUE" busy={payingId === inv.id} onChange={() => markPaid(inv.id)} />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       {/* ✅ Invoice Date Filter */}
       <Card>
         <CardContent className="pt-4 pb-4">
@@ -195,7 +274,7 @@ export default function StockOutTab({ dealerId }: Props) {
             <div className="w-14 h-14 rounded-2xl bg-muted flex items-center justify-center">
               <TrendingUp className="w-7 h-7 text-muted-foreground" />
             </div>
-            <p className="font-semibold text-foreground">No sales recorded yet</p>
+            <p className="font-semibold text-foreground">No paid sales yet</p>
             <p className="text-sm text-muted-foreground">Create a dealer invoice to record a sale</p>
           </CardContent>
         </Card>

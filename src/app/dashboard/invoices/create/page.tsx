@@ -4,7 +4,7 @@ import { useState, useRef, useCallback, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createInvoice, getNextInvoiceNumber, getProductsInStock } from '@/services/invoice.service'
 import type { CreateInvoicePayload, InvoiceStatus, InvoiceType } from '@/types/invoices.types'
-import { InvoiceTypeSelect, InvoiceStatusSelect, PaymentStatusBox, statusHint } from '../_components/InvoiceTypeStatus'
+import { InvoiceTypeSelect, InvoiceStatusSelect, statusHint } from '../_components/InvoiceTypeStatus'
 import { productsService } from '@/services/products.service'
 import { serialService } from '@/services/serial.service'
 import { dealersService } from '@/services/dealers.service'
@@ -685,7 +685,6 @@ const updateItem = (idx: number, field: keyof LineItem, val: number | string) =>
                 )}
               </div>
             )}
-            {selectedDealer && <PaymentStatusBox value={status} onChange={setStatus} />}
           </div>
 
           {/* Customer */}

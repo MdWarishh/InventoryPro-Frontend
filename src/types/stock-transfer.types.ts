@@ -164,6 +164,7 @@ export interface StockHistoryFilters {
   productId?: string
   startDate?: string
   endDate?: string
+  search?: string   // serial number or model (product name / SKU)
 }
 
 export interface StockHistoryResponse {

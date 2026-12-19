@@ -188,9 +188,11 @@ export default function DealersPage() {
               color: 'text-violet-600 dark:text-violet-400',
             },
             {
-              label: 'Low Stock Items',
-              sub: undefined,
-              value: (stats?.lowStockItems ?? 0).toLocaleString('en-IN'),
+              label: 'Total Due Amount',
+              sub: stats?.dueInvoiceCount
+                ? `${stats.dueInvoiceCount} unpaid invoice${stats.dueInvoiceCount === 1 ? '' : 's'} · all dealers`
+                : 'All dealers · nothing due',
+              value: fmtFull(stats?.totalDueAmount ?? 0),
               icon: AlertTriangle,
               iconBg: 'bg-amber-100 dark:bg-amber-950/40',
               color: 'text-amber-600 dark:text-amber-400',

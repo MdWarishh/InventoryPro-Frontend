@@ -39,6 +39,13 @@ export default function StockPage() {
   const [search, setSearch] = useState('')
   const [lowStock, setLowStock] = useState(false)
   const [histPage, setHistPage] = useState(1)
+  // Stock In / Out history search — serial number or model
+  const [histSearchInput, setHistSearchInput] = useState('')
+  const [histSearch, setHistSearch] = useState('')
+  useEffect(() => {
+    const t = setTimeout(() => { setHistSearch(histSearchInput.trim()); setHistPage(1) }, 400)
+    return () => clearTimeout(t)
+  }, [histSearchInput])
 
   const [inModal, setInModal] = useState(false)
   const [editStockIn, setEditStockIn] = useState<StockInRecord | null>(null)
@@ -71,6 +78,7 @@ export default function StockPage() {
         page,
         limit: 20,
         branchId: globalBranchId || undefined,   // ← branch filter
+        search: histSearch || undefined,
       })
       setHistoryItems(res.items as any)
       setPagination(res.pagination)
@@ -79,13 +87,13 @@ export default function StockPage() {
     } finally {
       setFetching(false)
     }
-  }, [globalBranchId])
+  }, [globalBranchId, histSearch])
 
   // Tab/filter/branch change pe data reload
   useEffect(() => {
     if (tab === 'current') loadCurrent()
     else loadHistory(tab as StockHistoryType, histPage)
-  }, [tab, lowStock, histPage, globalBranchId])
+  }, [tab, lowStock, histPage, globalBranchId, histSearch])
 
   // Branch change pe page reset
   useEffect(() => {
@@ -159,13 +167,25 @@ export default function StockPage() {
 
         {/* Tabs + Toolbar */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Tabs value={tab} onValueChange={(v) => { setTab(v as Tab); setHistPage(1) }}>
+          <Tabs value={tab} onValueChange={(v) => { setTab(v as Tab); setHistPage(1); setHistSearchInput(''); setHistSearch('') }}>
             <TabsList>
               <TabsTrigger value="current">Current Stock</TabsTrigger>
               <TabsTrigger value="in">Stock In History</TabsTrigger>
               <TabsTrigger value="out">Stock Out History</TabsTrigger>
             </TabsList>
           </Tabs>
+
+          {(tab === 'in' || tab === 'out') && (
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+              <Input
+                placeholder="Search by serial number or model..."
+                value={histSearchInput}
+                onChange={e => setHistSearchInput(e.target.value)}
+                className="pl-9 w-[300px] bg-background"
+              />
+            </div>
+          )}
 
           {tab === 'current' && (
             <div className="flex items-center gap-2">

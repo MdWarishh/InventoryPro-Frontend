@@ -20,7 +20,7 @@ import { AlertCircle, Hash, X, CheckCircle2, Loader2, Search } from 'lucide-reac
 import { cn } from '@/lib/utils'
 import type { StockInRecord } from '@/types/stock-transfer.types'
 
-interface ProductOption { id: string; name: string; sku: string; hasSerialNumbers: boolean; brand?: string }
+interface ProductOption { id: string; name: string; sku: string; hasSerialNumbers: boolean; brand?: string; purchasePrice?: number; mrp?: number }
 interface BranchOption { id: string; name: string }
 interface DealerOption { id: string; name: string }
 
@@ -63,6 +63,7 @@ export default function StockInModal({ open, editRecord, onClose, onSuccess }: P
 
   // ✅ FIX: selectedProduct alag state mein — products array re-fetch se independent
   const [selectedProduct, setSelectedProduct] = useState<ProductOption | null>(null)
+  const [pricesFilled, setPricesFilled] = useState(false)
 
   // ── Serial model ──────────────────────────────────────────────────────────
   // Create: serial products need exactly `qty` serials.
@@ -118,6 +119,7 @@ export default function StockInModal({ open, editRecord, onClose, onSuccess }: P
   useEffect(() => {
     if (!open) {
       setForm(INIT)
+      setPricesFilled(false)
       setSerialNumbers([])
       setSerialInput('')
       setError('')
@@ -155,6 +157,7 @@ export default function StockInModal({ open, editRecord, onClose, onSuccess }: P
       setSerialNumbers(existingSerials)
     } else {
       setForm(INIT)
+      setPricesFilled(false)
       setSerialNumbers([])
       setSerialInput('')
       setError('')
@@ -176,10 +179,35 @@ export default function StockInModal({ open, editRecord, onClose, onSuccess }: P
   const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }))
 
   // ✅ FIX: Product select handler — selectedProduct state set karo, search dobara trigger nahi hoga
+  // New stock-in of an existing product: bring back the purchase price and MRP used
+  // last time (latest purchase stock-in, else the product's own prices). Only empty
+  // boxes are filled, so anything already typed is kept; both stay editable.
+  const prefillLastPrices = async (product: ProductOption) => {
+    setPricesFilled(false)
+    let pp = 0, mrp = 0
+    try {
+      const res = await stockService.getHistory('in', { productId: product.id, limit: 10 })
+      const last = (res.items as any[]).find(r => (r.origin ?? 'PURCHASE') === 'PURCHASE' && Number(r.purchasePrice) > 0)
+        ?? (res.items as any[]).find(r => Number(r.purchasePrice) > 0 || Number(r.mrp) > 0)
+      pp = Number(last?.purchasePrice) || 0
+      mrp = Number(last?.mrp) || 0
+    } catch {}
+    if (!pp) pp = Number(product.purchasePrice) || 0
+    if (!mrp) mrp = Number(product.mrp) || 0
+    if (!pp && !mrp) return
+    setForm(f => f.productId !== product.id ? f : {
+      ...f,
+      purchasePrice: f.purchasePrice || (pp ? String(pp) : ''),
+      mrp: f.mrp || (mrp ? String(mrp) : ''),
+    })
+    setPricesFilled(true)
+  }
+
   const handleProductSelect = (product: ProductOption) => {
     set('productId', product.id)
     setSelectedProduct(product)
     setProductSearch(`${product.name} (${product.sku})`)
+    if (!isEdit) void prefillLastPrices(product)
     // products list hide karne ke liye clear kar sakte hain (optional UX)
     // setProducts([])
   }
@@ -187,6 +215,7 @@ export default function StockInModal({ open, editRecord, onClose, onSuccess }: P
   // ✅ FIX: Search input change — productId + selectedProduct dono clear
   const handleSearchChange = (value: string) => {
     setProductSearch(value)
+    setPricesFilled(false)
     set('productId', '')
     setSelectedProduct(null) // serial section hide ho jaayega jab user dobara search kare
   }
@@ -369,6 +398,9 @@ export default function StockInModal({ open, editRecord, onClose, onSuccess }: P
   <Label>MRP (₹)</Label>
   <Input type="number" min="0" placeholder="0.00" value={form.mrp}
     onChange={e => set('mrp', e.target.value)} />
+  {pricesFilled && !isEdit && (
+    <p className="text-[11px] text-muted-foreground">Purchase price and MRP filled from the last stock-in of this product. Change them if the price is different.</p>
+  )}
 </div>
             </div>
           </div>
