@@ -2,10 +2,11 @@
 
 import { MessageCircle, Pencil, Trash2, ChevronLeft, ChevronRight, Phone } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import type { Lead, LeadStage } from '@/types/leads.types'
-import { STAGES, stageOf, followUpState, fmtDate, waLink } from './leadConfig'
+import type { Lead, LeadStage, StageDef } from '@/types/leads.types'
+import { findStage, stageStyle, followUpState, fmtDate, waLink } from './leadConfig'
 
 interface Props {
+  stages: StageDef[]
   leads: Lead[]
   loading: boolean
   page: number
@@ -21,7 +22,7 @@ interface Props {
   startIndex: number
 }
 
-export function LeadList({ leads, loading, page, pages, total, onPage, onOpen, onEdit, onDelete, onStage, canDelete, showBranch, startIndex }: Props) {
+export function LeadList({ stages, leads, loading, page, pages, total, onPage, onOpen, onEdit, onDelete, onStage, canDelete, showBranch, startIndex }: Props) {
   return (
     <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
       <div className="overflow-x-auto">
@@ -50,8 +51,8 @@ export function LeadList({ leads, loading, page, pages, total, onPage, onOpen, o
               <tr><td colSpan={showBranch ? 10 : 9} className="px-3 py-12 text-center text-sm text-zinc-400">No leads found</td></tr>
             )}
             {leads.map((l, i) => {
-              const fu = followUpState(l)
-              const st = stageOf(l.stage)
+              const fu = followUpState(l, stages)
+              const st = findStage(stages, l.stage)
               return (
                 <tr key={l.id} className="border-t border-zinc-100 dark:border-zinc-800 hover:bg-zinc-50/60 dark:hover:bg-zinc-800/30">
                   <td className="px-3 py-2.5 text-xs text-zinc-400">{startIndex + i + 1}</td>
@@ -63,8 +64,10 @@ export function LeadList({ leads, loading, page, pages, total, onPage, onOpen, o
                   <td className="px-3 py-2.5 text-xs">{l.source || <span className="text-zinc-300">—</span>}</td>
                   <td className="px-3 py-2.5">
                     <select value={l.stage} onChange={e => onStage(l, e.target.value as LeadStage)}
-                      className={cn('h-7 rounded-full pl-2 pr-6 text-[11px] font-semibold border-0 cursor-pointer focus:ring-2 focus:ring-violet-500/40', st.head)}>
-                      {STAGES.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
+                      style={stageStyle(st.color).head}
+                      className="h-7 rounded-full pl-2 pr-6 text-[11px] font-semibold border-0 cursor-pointer focus:ring-2 focus:ring-violet-500/40">
+                      {!stages.some(s => s.key === l.stage) && <option value={l.stage}>{st.name}</option>}
+                      {stages.map(s => <option key={s.key} value={s.key}>{s.name}</option>)}
                     </select>
                   </td>
                   <td className="px-3 py-2.5 text-xs whitespace-nowrap">

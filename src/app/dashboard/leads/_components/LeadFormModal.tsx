@@ -4,15 +4,17 @@ import { useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Modal } from '@/components/ui/Modal'
+import { cn } from '@/lib/utils'
 import { leadsService, apiError } from '@/services/leads.service'
-import type { Lead, LeadPayload, LeadStage } from '@/types/leads.types'
-import { STAGES, SOURCES, INTERESTS, LOST_REASONS, ymdOf } from './leadConfig'
+import type { Lead, LeadPayload, LeadStage, StageDef } from '@/types/leads.types'
+import { findStage, SOURCES, INTERESTS, LOST_REASONS, ymdOf } from './leadConfig'
 
 export const inputCls =
   'w-full h-9 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-violet-500/40 focus:border-violet-500'
 const labelCls = 'block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1'
 
 interface Props {
+  stages: StageDef[]
   open: boolean
   onClose: () => void
   onSaved: (lead: Lead) => void
@@ -22,13 +24,13 @@ interface Props {
   assignees: { id: string; name: string }[]
 }
 
-const empty = (stage: LeadStage = 'NEW'): LeadPayload => ({
+const empty = (stage: LeadStage = ''): LeadPayload => ({
   name: '', mobile: '', altMobile: '', gender: '', age: '', city: '', address: '',
   source: '', interest: '', referredBy: '', budget: '', notes: '', stage,
   lostReason: '', followUpDate: '', assignedToId: '',
 })
 
-export function LeadFormModal({ open, onClose, onSaved, lead, defaultStage, branchId, assignees }: Props) {
+export function LeadFormModal({ stages, open, onClose, onSaved, lead, defaultStage, branchId, assignees }: Props) {
   const [form, setForm] = useState<LeadPayload>(empty())
   const [saving, setSaving] = useState(false)
   const editing = !!lead
@@ -43,8 +45,8 @@ export function LeadFormModal({ open, onClose, onSaved, lead, defaultStage, bran
         notes: lead.notes ?? '', stage: lead.stage, lostReason: lead.lostReason ?? '',
         followUpDate: ymdOf(lead.followUpDate), assignedToId: lead.assignedToId ?? '',
       })
-    } else setForm(empty(defaultStage))
-  }, [open, lead, defaultStage])
+    } else setForm(empty(defaultStage || stages[0]?.key || ''))
+  }, [open, lead, defaultStage]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const set = (k: keyof LeadPayload, v: string) => setForm(f => ({ ...f, [k]: v }))
 
@@ -100,14 +102,15 @@ export function LeadFormModal({ open, onClose, onSaved, lead, defaultStage, bran
           <div>
             <label className={labelCls}>Stage</label>
             <select className={inputCls} value={form.stage} onChange={e => set('stage', e.target.value)}>
-              {STAGES.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
+              {form.stage && !stages.some(s => s.key === form.stage) && <option value={form.stage}>{findStage(stages, form.stage).name}</option>}
+              {stages.map(s => <option key={s.key} value={s.key}>{s.name}</option>)}
             </select>
           </div>
           <div>
             <label className={labelCls}>Next Follow-up</label>
             <input type="date" className={inputCls} value={form.followUpDate} onChange={e => set('followUpDate', e.target.value)} />
           </div>
-          {form.stage === 'LOST' && (
+          {findStage(stages, form.stage).type === 'LOST' && (
             <div className="sm:col-span-2">
               <label className={labelCls}>Lost Reason</label>
               <select className={inputCls} value={form.lostReason} onChange={e => set('lostReason', e.target.value)}>
@@ -165,7 +168,7 @@ export function LeadFormModal({ open, onClose, onSaved, lead, defaultStage, bran
         </div>
         <div>
           <label className={labelCls}>Notes</label>
-          <textarea rows={3} className={inputCls + ' h-auto py-2'} value={form.notes} onChange={e => set('notes', e.target.value)} placeholder="Problem, ear side, requirement…" />
+          <textarea rows={3} className={cn(inputCls, 'h-auto py-2')} value={form.notes} onChange={e => set('notes', e.target.value)} placeholder="Problem, ear side, requirement…" />
         </div>
 
         <div className="flex justify-end gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-800">

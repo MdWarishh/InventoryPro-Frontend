@@ -5,17 +5,18 @@ import { FileSpreadsheet, Download, Upload, Loader2, CheckCircle2, AlertTriangle
 import { toast } from 'sonner'
 import { Modal } from '@/components/ui/Modal'
 import { leadsService, apiError } from '@/services/leads.service'
-import type { ImportRow, ImportResult } from '@/types/leads.types'
+import type { ImportRow, ImportResult, StageDef } from '@/types/leads.types'
 import { EXCEL_COLUMNS, readLeadsFile, downloadTemplate } from './leadConfig'
 
 interface Props {
+  stages: StageDef[]
   open: boolean
   onClose: () => void
   onDone: () => void
   branchId?: string | null
 }
 
-export function ImportLeadsModal({ open, onClose, onDone, branchId }: Props) {
+export function ImportLeadsModal({ stages, open, onClose, onDone, branchId }: Props) {
   const fileRef = useRef<HTMLInputElement>(null)
   const [fileName, setFileName] = useState('')
   const [rows, setRows] = useState<ImportRow[]>([])
@@ -70,7 +71,7 @@ export function ImportLeadsModal({ open, onClose, onDone, branchId }: Props) {
       <div className="space-y-4 max-h-[70vh] overflow-y-auto -mx-1 px-1">
         {/* Step 1 */}
         <div className="flex flex-col sm:flex-row gap-2">
-          <button onClick={downloadTemplate}
+          <button onClick={() => downloadTemplate(stages)}
             className="h-10 px-4 rounded-lg text-sm font-medium border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800 inline-flex items-center justify-center gap-2">
             <Download className="w-4 h-4" /> Download Template
           </button>

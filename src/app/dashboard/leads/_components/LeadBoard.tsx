@@ -1,15 +1,16 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Phone, MessageCircle, CalendarClock, Plus, MoreVertical, IndianRupee, GripVertical } from 'lucide-react'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
-import type { Lead, LeadBoardColumn, LeadStage } from '@/types/leads.types'
-import { STAGES, followUpState, fmtDate, waLink } from './leadConfig'
+import type { Lead, LeadBoardColumn, LeadStage, StageDef } from '@/types/leads.types'
+import { followUpState, fmtDate, waLink, stageStyle, findStage } from './leadConfig'
 
 interface Props {
+  stages: StageDef[]
   columns: LeadBoardColumn[]
   loading: boolean
   onOpen: (lead: Lead) => void
@@ -20,15 +21,17 @@ interface Props {
 
 const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]?.toUpperCase()).join('')
 
-function LeadCard({ lead, onOpen, onMove, dragging, onDragStart, onDragEnd }: {
+function LeadCard({ lead, stages, onOpen, onMove, dragging, onDragStart, onDragEnd }: {
   lead: Lead
+  stages: StageDef[]
   onOpen: () => void
   onMove: (stage: LeadStage) => void
   dragging: boolean
   onDragStart: (e: React.DragEvent) => void
   onDragEnd: () => void
 }) {
-  const fu = followUpState(lead)
+  const fu = followUpState(lead, stages)
+  const lostStage = findStage(stages, lead.stage).type === 'LOST'
   return (
     <div
       draggable
@@ -57,9 +60,9 @@ function LeadCard({ lead, onOpen, onMove, dragging, onDragStart, onDragEnd }: {
           <DropdownMenuContent align="end" onClick={e => e.stopPropagation()}>
             <DropdownMenuLabel className="text-xs">Move to</DropdownMenuLabel>
             <DropdownMenuSeparator />
-            {STAGES.filter(s => s.key !== lead.stage).map(s => (
+            {stages.filter(s => s.key !== lead.stage).map(s => (
               <DropdownMenuItem key={s.key} onClick={() => onMove(s.key)} className="text-xs gap-2">
-                <span className={cn('w-2 h-2 rounded-full', s.dot)} /> {s.label}
+                <span className="w-2 h-2 rounded-full" style={stageStyle(s.color).dot} /> {s.name}
               </DropdownMenuItem>
             ))}
           </DropdownMenuContent>
@@ -72,7 +75,7 @@ function LeadCard({ lead, onOpen, onMove, dragging, onDragStart, onDragEnd }: {
         {lead.budget ? <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 inline-flex items-center"><IndianRupee className="w-2.5 h-2.5" />{lead.budget.toLocaleString('en-IN')}</span> : null}
       </div>
 
-      {lead.stage === 'LOST' && lead.lostReason && <p className="mt-1.5 text-[11px] text-rose-600">{lead.lostReason}</p>}
+      {lostStage && lead.lostReason && <p className="mt-1.5 text-[11px] text-rose-600">{lead.lostReason}</p>}
 
       <div className="mt-2.5 flex items-center gap-1.5">
         {fu && (
@@ -104,10 +107,16 @@ function LeadCard({ lead, onOpen, onMove, dragging, onDragStart, onDragEnd }: {
   )
 }
 
-export function LeadBoard({ columns, loading, onOpen, onAdd, onMove }: Props) {
+export function LeadBoard({ stages, columns, loading, onOpen, onAdd, onMove }: Props) {
   const [dragId, setDragId] = useState<string | null>(null)
   const [over, setOver] = useState<{ stage: LeadStage; index: number } | null>(null)
   const listRefs = useRef<Record<string, HTMLDivElement | null>>({})
+  const boardRef = useRef<HTMLDivElement>(null)
+
+  // Stages added / removed / reordered → show the board from its first column again
+  // (scroll-snap would otherwise keep the old column in view and hide a new first one).
+  const stageKeys = stages.map(s => s.key).join('|')
+  useEffect(() => { boardRef.current?.scrollTo({ left: 0 }) }, [stageKeys])
 
   // where in the column is the pointer? → index to insert at
   const indexAt = (stage: LeadStage, clientY: number) => {
@@ -141,25 +150,27 @@ export function LeadBoard({ columns, loading, onOpen, onAdd, onMove }: Props) {
   }
 
   return (
-    <div className="flex gap-3 overflow-x-auto pb-3 -mx-1 px-1 snap-x">
-      {STAGES.map(s => {
+    <div ref={boardRef} className="flex gap-3 overflow-x-auto pb-3 -mx-1 px-1 snap-x">
+      {stages.map(s => {
+        const st = stageStyle(s.color)
         const col = columns.find(c => c.stage === s.key)
         const leads = col?.leads ?? []
         const isOver = over?.stage === s.key
         const others = leads.filter(l => l.id !== dragId)
         return (
           <div key={s.key}
-            className={cn('w-[272px] shrink-0 snap-start rounded-2xl bg-zinc-100/70 dark:bg-zinc-900/60 border border-zinc-200/70 dark:border-zinc-800 flex flex-col',
-              isOver && 'ring-2 ' + s.ring)}
+            data-stage-col={s.key}
+            style={isOver ? st.ring : undefined}
+            className="w-[272px] shrink-0 snap-start rounded-2xl bg-zinc-100/70 dark:bg-zinc-900/60 border border-zinc-200/70 dark:border-zinc-800 flex flex-col"
             onDragOver={e => { if (!dragId) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; const index = indexAt(s.key, e.clientY); if (over?.stage !== s.key || over.index !== index) setOver({ stage: s.key, index }) }}
             onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(o => (o?.stage === s.key ? null : o)) }}
             onDrop={e => { e.preventDefault(); drop(s.key, e.clientY) }}
           >
-            <div className={cn('flex items-center gap-2 px-3 py-2.5 rounded-t-2xl', s.head)}>
-              <span className={cn('w-2 h-2 rounded-full', s.dot)} />
-              <span className="text-xs font-bold uppercase tracking-wide">{s.label}</span>
+            <div className="flex items-center gap-2 px-3 py-2.5 rounded-t-2xl" style={st.head}>
+              <span className="w-2 h-2 rounded-full shrink-0" style={st.dot} />
+              <span className="text-xs font-bold uppercase tracking-wide truncate" title={s.name}>{s.name}</span>
               <span className="text-[11px] font-semibold px-1.5 rounded-full bg-white/70 dark:bg-black/20">{col?.count ?? 0}</span>
-              <button onClick={() => onAdd(s.key)} title={`Add lead in ${s.label}`}
+              <button onClick={() => onAdd(s.key)} title={`Add lead in ${s.name}`}
                 className="ml-auto h-6 w-6 rounded-md flex items-center justify-center hover:bg-white/70 dark:hover:bg-black/20">
                 <Plus className="w-3.5 h-3.5" />
               </button>
@@ -170,9 +181,10 @@ export function LeadBoard({ columns, loading, onOpen, onAdd, onMove }: Props) {
               ))}
               {leads.map(lead => (
                 <div key={lead.id}>
-                  {isOver && lead.id !== dragId && over!.index === others.indexOf(lead) && <div className={cn('h-1 rounded-full mb-2', s.dot)} />}
+                  {isOver && lead.id !== dragId && over!.index === others.indexOf(lead) && <div className="h-1 rounded-full mb-2" style={st.dot} />}
                   <LeadCard
                     lead={lead}
+                    stages={stages}
                     dragging={dragId === lead.id}
                     onOpen={() => onOpen(lead)}
                     onMove={stage => onMove(lead.id, stage)}
@@ -181,7 +193,7 @@ export function LeadBoard({ columns, loading, onOpen, onAdd, onMove }: Props) {
                   />
                 </div>
               ))}
-              {isOver && over!.index >= others.length && <div className={cn('h-1 rounded-full', s.dot)} />}
+              {isOver && over!.index >= others.length && <div className="h-1 rounded-full" style={st.dot} />}
               {!loading && !leads.length && !isOver && (
                 <p className="text-[11px] text-center text-zinc-400 py-6">Drop a lead here</p>
               )}
@@ -189,7 +201,9 @@ export function LeadBoard({ columns, loading, onOpen, onAdd, onMove }: Props) {
                 <p className="text-[11px] text-center text-zinc-400 py-1">+{col.count - leads.length} more · use List view</p>
               )}
             </div>
-            <p className="px-3 pb-2 text-[10px] text-zinc-400">{s.hint}</p>
+            {s.type !== 'OPEN' && (
+              <p className="px-3 pb-2 text-[10px] text-zinc-400">{s.type === 'WON' ? 'Counts as converted' : 'Closed / not interested'}</p>
+            )}
           </div>
         )
       })}

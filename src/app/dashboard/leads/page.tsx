@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   Target, Plus, Upload, Download, Search, LayoutGrid, List, X, Loader2,
-  Users, CalendarClock, AlertCircle, TrendingUp, Sparkles, Activity,
+  Users, CalendarClock, AlertCircle, TrendingUp, Sparkles, Activity, Columns3,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -12,13 +12,14 @@ import { useBranchFilter } from '@/hooks/useBranchFilter'
 import { Modal } from '@/components/ui/Modal'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { leadsService, apiError } from '@/services/leads.service'
-import type { Lead, LeadBoardColumn, LeadFilters, LeadStage, LeadStats } from '@/types/leads.types'
+import type { Lead, LeadBoardColumn, LeadFilters, LeadStage, LeadStats, StageDef } from '@/types/leads.types'
 import { LeadBoard } from './_components/LeadBoard'
 import { LeadList } from './_components/LeadList'
 import { LeadFormModal, inputCls } from './_components/LeadFormModal'
 import { LeadDrawer } from './_components/LeadDrawer'
 import { ImportLeadsModal } from './_components/ImportLeadsModal'
-import { SOURCES, INTERESTS, STAGES, LOST_REASONS, exportLeads } from './_components/leadConfig'
+import { StagesManager } from './_components/StagesManager'
+import { SOURCES, INTERESTS, LOST_REASONS, exportLeads, findStage } from './_components/leadConfig'
 
 type View = 'board' | 'list'
 const PAGE_SIZE = 25
@@ -52,6 +53,8 @@ export default function LeadsPage() {
   const [filters, setFilters] = useState<LeadFilters>({})
   const [page, setPage] = useState(1)
 
+  const [stages, setStages] = useState<StageDef[]>([])
+  const [stagesOpen, setStagesOpen] = useState(false)
   const [columns, setColumns] = useState<LeadBoardColumn[]>([])
   const [list, setList] = useState<{ leads: Lead[]; total: number; pages: number }>({ leads: [], total: 0, pages: 1 })
   const [stats, setStats] = useState<LeadStats | null>(null)
@@ -60,14 +63,14 @@ export default function LeadsPage() {
 
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<Lead | null>(null)
-  const [defaultStage, setDefaultStage] = useState<LeadStage>('NEW')
+  const [defaultStage, setDefaultStage] = useState<LeadStage>('')
   const [importOpen, setImportOpen] = useState(false)
   const [openId, setOpenId] = useState<string | null>(null)
   const [drawerKey, setDrawerKey] = useState(0)
   const [toDelete, setToDelete] = useState<Lead | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [exporting, setExporting] = useState(false)
-  const [lostMove, setLostMove] = useState<{ id: string; beforeId?: string; afterId?: string } | null>(null)
+  const [lostMove, setLostMove] = useState<{ id: string; stage: LeadStage; beforeId?: string; afterId?: string } | null>(null)
   const [lostReason, setLostReason] = useState('')
 
   // search box → filters (debounced)
@@ -89,6 +92,7 @@ export default function LeadsPage() {
       if (view === 'board') {
         const res = await leadsService.board(query)
         setColumns(res.columns)
+        setStages(res.stages)
       } else {
         const res = await leadsService.list({ ...query, page, limit: PAGE_SIZE })
         setList({ leads: res.leads, total: res.pagination.total, pages: res.pagination.pages })
@@ -98,6 +102,11 @@ export default function LeadsPage() {
     } finally { setLoading(false) }
   }, [view, queryKey, page]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const loadStages = useCallback(async () => {
+    try { setStages(await leadsService.stages()) } catch { /* board still loads them */ }
+  }, [])
+
+  useEffect(() => { loadStages() }, [loadStages])
   useEffect(() => { loadData() }, [loadData])
   useEffect(() => { loadStats() }, [loadStats])
   useEffect(() => {
@@ -135,7 +144,7 @@ export default function LeadsPage() {
     setList(l => ({ ...l, leads: l.leads.map(x => (x.id === id ? { ...x, stage } : x)) }))
     try {
       await leadsService.move(id, { stage, beforeId, afterId, ...(reason ? { lostReason: reason } : {}) })
-      const label = STAGES.find(s => s.key === stage)?.label
+      const label = findStage(stages, stage).name
       toast.success(`Moved to ${label}`)
       loadStats()
       if (reason) loadData()
@@ -147,9 +156,9 @@ export default function LeadsPage() {
 
   const requestMove = async (id: string, stage: LeadStage, beforeId?: string, afterId?: string) => {
     const current = [...columns.flatMap(c => c.leads), ...list.leads].find(l => l.id === id)
-    if (stage === 'LOST' && current?.stage !== 'LOST') {
+    if (findStage(stages, stage).type === 'LOST' && current?.stage !== stage) {
       setLostReason('')
-      setLostMove({ id, beforeId, afterId })
+      setLostMove({ id, stage, beforeId, afterId })
       return
     }
     await doMove(id, stage, beforeId, afterId)
@@ -173,13 +182,13 @@ export default function LeadsPage() {
     try {
       const res = await leadsService.list({ ...query, all: true })
       if (!res.leads.length) { toast.error('No leads to export'); return }
-      await exportLeads(res.leads)
+      await exportLeads(res.leads, stages)
       toast.success(`${res.leads.length} leads exported`)
     } catch (e) { toast.error(apiError(e, 'Export failed')) }
     finally { setExporting(false) }
   }
 
-  const openAdd = (stage: LeadStage = 'NEW') => { setEditing(null); setDefaultStage(stage); setFormOpen(true) }
+  const openAdd = (stage: LeadStage = stages[0]?.key ?? '') => { setEditing(null); setDefaultStage(stage); setFormOpen(true) }
   const openEdit = (lead: Lead) => { setEditing(lead); setFormOpen(true) }
 
   const followFilter = (v: LeadFilters['followUp']) => { setFilters(f => ({ ...f, followUp: f.followUp === v ? undefined : v })); setPage(1) }
@@ -200,6 +209,11 @@ export default function LeadsPage() {
             </div>
           </div>
           <div className="sm:ml-auto flex flex-wrap gap-2">
+            {canDelete && (
+              <button onClick={() => setStagesOpen(true)} className="h-9 px-3 rounded-lg text-sm font-medium border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 inline-flex items-center gap-1.5">
+                <Columns3 className="w-4 h-4" /> Stages
+              </button>
+            )}
             <button onClick={() => setImportOpen(true)} className="h-9 px-3 rounded-lg text-sm font-medium border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 inline-flex items-center gap-1.5">
               <Upload className="w-4 h-4" /> Import Excel
             </button>
@@ -230,7 +244,7 @@ export default function LeadsPage() {
           <div className="flex flex-col md:flex-row gap-2">
             <div className="relative flex-1">
               <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input className={inputCls + ' pl-9'} placeholder="Search name, mobile, city or referred by…" value={searchInput} onChange={e => setSearchInput(e.target.value)} />
+              <input className={cn(inputCls, 'pl-9')} placeholder="Search name, mobile, city or referred by…" value={searchInput} onChange={e => setSearchInput(e.target.value)} />
             </div>
             <div className="inline-flex rounded-lg border border-zinc-200 dark:border-zinc-700 p-0.5 bg-zinc-50 dark:bg-zinc-800/50 self-start">
               {([['board', LayoutGrid, 'Pipeline'], ['list', List, 'List']] as const).map(([v, Icon, label]) => (
@@ -265,7 +279,7 @@ export default function LeadsPage() {
             {view === 'list' ? (
               <select className={inputCls} value={filters.stage ?? ''} onChange={e => setFilter('stage', e.target.value)}>
                 <option value="">All stages</option>
-                {STAGES.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
+                {stages.map(s => <option key={s.key} value={s.key}>{s.name}</option>)}
               </select>
             ) : <div className="hidden lg:block" />}
             <input type="date" title="Added from" className={inputCls} value={filters.from ?? ''} onChange={e => setFilter('from', e.target.value)} />
@@ -280,9 +294,10 @@ export default function LeadsPage() {
 
         {/* Board / List */}
         {view === 'board' ? (
-          <LeadBoard columns={columns} loading={loading} onOpen={l => setOpenId(l.id)} onAdd={openAdd} onMove={requestMove} />
+          <LeadBoard stages={stages} columns={columns} loading={loading} onOpen={l => setOpenId(l.id)} onAdd={openAdd} onMove={requestMove} />
         ) : (
           <LeadList
+            stages={stages}
             leads={list.leads} loading={loading} page={page} pages={list.pages} total={list.total}
             onPage={setPage} onOpen={l => setOpenId(l.id)} onEdit={openEdit} onDelete={setToDelete}
             onStage={(l, s) => requestMove(l.id, s)} canDelete={canDelete} showBranch={isSuperAdmin && !branchId}
@@ -291,15 +306,18 @@ export default function LeadsPage() {
         )}
       </div>
 
-      <LeadFormModal open={formOpen} onClose={() => setFormOpen(false)} lead={editing} defaultStage={defaultStage}
+      <LeadFormModal stages={stages} open={formOpen} onClose={() => setFormOpen(false)} lead={editing} defaultStage={defaultStage}
         branchId={branchId} assignees={assignees} onSaved={() => refreshAll()} />
-      <ImportLeadsModal open={importOpen} onClose={() => setImportOpen(false)} onDone={() => refreshAll()} branchId={branchId} />
-      <LeadDrawer leadId={openId} onClose={() => setOpenId(null)} onEdit={openEdit} onDelete={setToDelete}
+      <ImportLeadsModal stages={stages} open={importOpen} onClose={() => setImportOpen(false)} onDone={() => refreshAll()} branchId={branchId} />
+      <LeadDrawer stages={stages} leadId={openId} onClose={() => setOpenId(null)} onEdit={openEdit} onDelete={setToDelete}
         onMove={(id, stage) => requestMove(id, stage)} canDelete={canDelete} refreshKey={drawerKey} />
       <ConfirmDialog open={!!toDelete} onClose={() => setToDelete(null)} onConfirm={confirmDelete} isLoading={deleting}
         title="Delete this lead?" description={toDelete ? `${toDelete.name} (${toDelete.mobile}) and its history will be removed.` : undefined} />
 
-      <Modal open={!!lostMove} onClose={() => setLostMove(null)} title="Mark as Lost" description="Why was this lead lost? (optional)" size="sm">
+      <StagesManager open={stagesOpen} onClose={() => setStagesOpen(false)}
+        onChanged={() => { loadStages(); loadData(); loadStats() }} />
+
+      <Modal open={!!lostMove} onClose={() => setLostMove(null)} title={`Move to ${lostMove ? findStage(stages, lostMove.stage).name : 'Lost'}`} description="Why was this lead lost? (optional)" size="sm">
         <div className="flex flex-wrap gap-1.5">
           {LOST_REASONS.map(r => (
             <button key={r} onClick={() => setLostReason(r)}
@@ -311,7 +329,7 @@ export default function LeadsPage() {
         </div>
         <div className="flex justify-end gap-2 mt-5">
           <button onClick={() => setLostMove(null)} className="h-9 px-4 rounded-lg text-sm font-medium border border-zinc-200 dark:border-zinc-700">Cancel</button>
-          <button onClick={() => { const m = lostMove!; setLostMove(null); doMove(m.id, 'LOST', m.beforeId, m.afterId, lostReason || undefined).then(() => setDrawerKey(k => k + 1)) }}
+          <button onClick={() => { const m = lostMove!; setLostMove(null); doMove(m.id, m.stage, m.beforeId, m.afterId, lostReason || undefined).then(() => setDrawerKey(k => k + 1)) }}
             className="h-9 px-4 rounded-lg text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white">Mark Lost</button>
         </div>
       </Modal>

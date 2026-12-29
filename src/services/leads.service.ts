@@ -1,7 +1,7 @@
 import apiClient from '@/lib/axios'
 import type {
   Lead, LeadDetail, LeadActivity, LeadPayload, LeadFilters, LeadBoardColumn,
-  LeadStats, LeadStage, ImportRow, ImportResult,
+  LeadStats, LeadStage, ImportRow, ImportResult, StageDef, StageType,
 } from '@/types/leads.types'
 
 function qs(params: object) {
@@ -18,7 +18,7 @@ export const leadsService = {
   },
   board: async (f: LeadFilters = {}) => {
     const { data } = await apiClient.get(`/leads/board${qs({ ...f, stage: undefined, page: undefined, limit: undefined })}`)
-    return data.data as { stages: LeadStage[]; columns: LeadBoardColumn[] }
+    return data.data as { stages: StageDef[]; columns: LeadBoardColumn[] }
   },
   stats: async (branchId?: string | null) => {
     const { data } = await apiClient.get(`/leads/stats${qs({ branchId })}`)
@@ -56,6 +56,28 @@ export const leadsService = {
       { rows, dryRun: !!opts.dryRun, ...(opts.branchId ? { branchId: opts.branchId } : {}) },
       { timeout: 180000 })
     return data.data as ImportResult
+  },
+
+  // ── pipeline stages ──
+  stages: async () => {
+    const { data } = await apiClient.get('/leads/stages')
+    return data.data as StageDef[]
+  },
+  createStage: async (body: { name: string; color?: string; type?: StageType }) => {
+    const { data } = await apiClient.post('/leads/stages', body)
+    return data.data as StageDef
+  },
+  updateStage: async (id: string, body: { name?: string; color?: string; type?: StageType }) => {
+    const { data } = await apiClient.put(`/leads/stages/${id}`, body)
+    return data.data as StageDef
+  },
+  reorderStages: async (ids: string[]) => {
+    const { data } = await apiClient.put('/leads/stages/reorder', { ids })
+    return data.data as StageDef[]
+  },
+  deleteStage: async (id: string, moveTo?: string) => {
+    const { data } = await apiClient.delete(`/leads/stages/${id}`, { data: moveTo ? { moveTo } : {} })
+    return data.data as { moved: number; movedTo: string | null }
   },
 }
 

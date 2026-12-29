@@ -1,17 +1,30 @@
-import type { Lead, LeadStage, ImportRow } from '@/types/leads.types'
+import type { Lead, ImportRow, StageDef } from '@/types/leads.types'
 import { localYMD } from '@/lib/utils'
 
-// ─── Pipeline stages (board columns, left → right) ────────────────────────
-export const STAGES: { key: LeadStage; label: string; hint: string; dot: string; head: string; ring: string }[] = [
-  { key: 'NEW',         label: 'New',         hint: 'Just came in',          dot: 'bg-sky-500',     head: 'bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300',             ring: 'ring-sky-400' },
-  { key: 'CONTACTED',   label: 'Contacted',   hint: 'Spoke once',            dot: 'bg-indigo-500',  head: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300', ring: 'ring-indigo-400' },
-  { key: 'FOLLOW_UP',   label: 'Follow-up',   hint: 'Call again',            dot: 'bg-amber-500',   head: 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300',     ring: 'ring-amber-400' },
-  { key: 'TEST_BOOKED', label: 'Test Booked', hint: 'Hearing test / visit',  dot: 'bg-violet-500',  head: 'bg-violet-50 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300', ring: 'ring-violet-400' },
-  { key: 'TRIAL',       label: 'Trial',       hint: 'Hearing aid trial',     dot: 'bg-fuchsia-500', head: 'bg-fuchsia-50 text-fuchsia-700 dark:bg-fuchsia-950/40 dark:text-fuchsia-300', ring: 'ring-fuchsia-400' },
-  { key: 'CONVERTED',   label: 'Converted',   hint: 'Purchased / started',   dot: 'bg-emerald-500', head: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300', ring: 'ring-emerald-400' },
-  { key: 'LOST',        label: 'Lost',        hint: 'Not interested',        dot: 'bg-rose-500',    head: 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300',         ring: 'ring-rose-400' },
+// ─── Pipeline stages (come from the server; admins edit them) ──────────────
+export const STAGE_COLORS = [
+  '#0ea5e9', '#6366f1', '#8b5cf6', '#d946ef', '#ec4899', '#f43f5e',
+  '#f97316', '#f59e0b', '#84cc16', '#10b981', '#14b8a6', '#64748b',
 ]
-export const stageOf = (k?: string | null) => STAGES.find(s => s.key === k) ?? STAGES[0]
+
+const FALLBACK: StageDef = { id: '', key: '', name: 'Unknown', color: '#64748b', type: 'OPEN', position: 0 }
+
+export const findStage = (stages: StageDef[], key?: string | null): StageDef =>
+  stages.find(s => s.key === key) ?? { ...FALLBACK, key: key ?? '', name: key || 'Unknown' }
+
+// Inline colours, so any colour an admin picks works (no fixed CSS classes).
+export const stageStyle = (color: string) => ({
+  head: { backgroundColor: color + '1f', color },
+  dot: { backgroundColor: color },
+  ring: { boxShadow: `0 0 0 2px ${color}` },
+  pill: { backgroundColor: color + '1f', color, borderColor: 'transparent' },
+})
+
+export const STAGE_TYPE_LABEL: Record<StageDef['type'], string> = {
+  OPEN: 'Normal',
+  WON: 'Won (counts as converted)',
+  LOST: 'Lost (asks reason)',
+}
 
 export const SOURCES = [
   'Walk-in', 'Phone Call', 'WhatsApp', 'Instagram', 'Facebook', 'Google', 'Website',
@@ -39,8 +52,8 @@ export const fmtDateTime = (v?: string | null) => {
 // followUpDate is stored as a date-only value (UTC midnight)
 export const ymdOf = (v?: string | null) => (v ? String(v).slice(0, 10) : '')
 
-export const followUpState = (lead: Pick<Lead, 'followUpDate' | 'stage'>): 'overdue' | 'today' | 'upcoming' | null => {
-  if (!lead.followUpDate || lead.stage === 'CONVERTED' || lead.stage === 'LOST') return null
+export const followUpState = (lead: Pick<Lead, 'followUpDate' | 'stage'>, stages: StageDef[]): 'overdue' | 'today' | 'upcoming' | null => {
+  if (!lead.followUpDate || findStage(stages, lead.stage).type !== 'OPEN') return null
   const f = ymdOf(lead.followUpDate), t = localYMD()
   return f < t ? 'overdue' : f === t ? 'today' : 'upcoming'
 }
@@ -117,17 +130,17 @@ export async function readLeadsFile(file: File): Promise<{ rows: ImportRow[]; un
   return { rows, unknownHeaders }
 }
 
-export async function downloadTemplate() {
+export async function downloadTemplate(stages: StageDef[]) {
   const XLSX = await import('xlsx')
   const ws = XLSX.utils.aoa_to_sheet([
     EXCEL_COLUMNS.map(c => c.header),
     EXCEL_COLUMNS.map(c => c.example),
   ])
   ws['!cols'] = EXCEL_COLUMNS.map(c => ({ wch: Math.max(12, c.header.length + 4) }))
-  const longest = Math.max(STAGES.length, SOURCES.length, INTERESTS.length)
+  const longest = Math.max(stages.length, SOURCES.length, INTERESTS.length)
   const opts = XLSX.utils.aoa_to_sheet([
     ['Stage', 'Source', 'Interested In', 'Gender'],
-    ...Array.from({ length: longest }, (_, i) => [STAGES[i]?.label ?? '', SOURCES[i] ?? '', INTERESTS[i] ?? '', ['Male', 'Female', 'Other'][i] ?? '']),
+    ...Array.from({ length: longest }, (_, i) => [stages[i]?.name ?? '', SOURCES[i] ?? '', INTERESTS[i] ?? '', ['Male', 'Female', 'Other'][i] ?? '']),
   ])
   opts['!cols'] = [{ wch: 14 }, { wch: 18 }, { wch: 22 }, { wch: 10 }]
   const wb = XLSX.utils.book_new()
@@ -136,7 +149,7 @@ export async function downloadTemplate() {
   XLSX.writeFile(wb, 'Limra-Leads-Template.xlsx')
 }
 
-export async function exportLeads(leads: Lead[], fileName = `Limra-Leads-${localYMD()}.xlsx`) {
+export async function exportLeads(leads: Lead[], stages: StageDef[], fileName = `Limra-Leads-${localYMD()}.xlsx`) {
   const XLSX = await import('xlsx')
   const data = leads.map((l, i) => ({
     'S.No': i + 1,
@@ -151,7 +164,7 @@ export async function exportLeads(leads: Lead[], fileName = `Limra-Leads-${local
     'Interested In': l.interest ?? '',
     'Referred By': l.referredBy ?? '',
     'Budget': l.budget ?? '',
-    'Stage': stageOf(l.stage).label,
+    'Stage': findStage(stages, l.stage).name,
     'Lost Reason': l.lostReason ?? '',
     'Follow-up Date': ymdOf(l.followUpDate),
     'Assigned To': l.assignedTo?.name ?? '',

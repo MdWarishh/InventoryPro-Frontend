@@ -6,11 +6,12 @@ import { toast } from 'sonner'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet'
 import { cn } from '@/lib/utils'
 import { leadsService, apiError } from '@/services/leads.service'
-import type { Lead, LeadDetail, LeadStage, LeadActivity } from '@/types/leads.types'
-import { STAGES, stageOf, fmtDate, fmtDateTime, followUpState, waLink } from './leadConfig'
+import type { Lead, LeadDetail, LeadStage, LeadActivity, StageDef } from '@/types/leads.types'
+import { findStage, stageStyle, fmtDate, fmtDateTime, followUpState, waLink } from './leadConfig'
 import { inputCls } from './LeadFormModal'
 
 interface Props {
+  stages: StageDef[]
   leadId: string | null
   onClose: () => void
   onEdit: (lead: Lead) => void
@@ -27,7 +28,8 @@ const NOTE_TYPES = [
   { key: 'NOTE', label: 'Note', icon: StickyNote },
 ] as const
 
-function activityText(a: LeadActivity) {
+function activityText(a: LeadActivity, stages: StageDef[]) {
+  const stageOf = (k: string | null) => ({ label: findStage(stages, k).name })
   if (a.type === 'STAGE_CHANGE') {
     return (
       <span className="inline-flex items-center gap-1 flex-wrap">
@@ -57,7 +59,7 @@ function Row({ label, value }: { label: string; value?: React.ReactNode }) {
   )
 }
 
-export function LeadDrawer({ leadId, onClose, onEdit, onDelete, onMove, canDelete, refreshKey }: Props) {
+export function LeadDrawer({ stages, leadId, onClose, onEdit, onDelete, onMove, canDelete, refreshKey }: Props) {
   const [lead, setLead] = useState<LeadDetail | null>(null)
   const [loading, setLoading] = useState(false)
   const [noteType, setNoteType] = useState<string>('CALL')
@@ -94,7 +96,7 @@ export function LeadDrawer({ leadId, onClose, onEdit, onDelete, onMove, canDelet
     await load()
   }
 
-  const fu = lead ? followUpState(lead) : null
+  const fu = lead ? followUpState(lead, stages) : null
 
   return (
     <Sheet open={!!leadId} onOpenChange={o => { if (!o) onClose() }}>
@@ -133,11 +135,12 @@ export function LeadDrawer({ leadId, onClose, onEdit, onDelete, onMove, canDelet
             <div className="px-5 py-4 border-b border-zinc-100 dark:border-zinc-800">
               <p className="text-xs font-medium text-zinc-500 mb-2">Stage (click to move)</p>
               <div className="flex flex-wrap gap-1.5">
-                {STAGES.map(s => (
+                {stages.map(s => (
                   <button key={s.key} onClick={() => changeStage(s.key)}
+                    style={lead.stage === s.key ? { ...stageStyle(s.color).pill, ...stageStyle(s.color).ring } : undefined}
                     className={cn('h-7 px-2.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 border transition-colors',
-                      lead.stage === s.key ? cn(s.head, 'border-transparent ring-2', s.ring) : 'border-zinc-200 dark:border-zinc-700 text-zinc-500 hover:bg-zinc-50 dark:hover:bg-zinc-800')}>
-                    <span className={cn('w-1.5 h-1.5 rounded-full', s.dot)} /> {s.label}
+                      lead.stage === s.key ? '' : 'border-zinc-200 dark:border-zinc-700 text-zinc-500 hover:bg-zinc-50 dark:hover:bg-zinc-800')}>
+                    <span className="w-1.5 h-1.5 rounded-full" style={stageStyle(s.color).dot} /> {s.name}
                   </button>
                 ))}
               </div>
@@ -158,7 +161,7 @@ export function LeadDrawer({ leadId, onClose, onEdit, onDelete, onMove, canDelet
               <Row label="City" value={lead.city} />
               <Row label="Address" value={lead.address} />
               <Row label="Assigned To" value={lead.assignedTo?.name} />
-              <Row label="Lost Reason" value={lead.stage === 'LOST' ? lead.lostReason : ''} />
+              <Row label="Lost Reason" value={findStage(stages, lead.stage).type === 'LOST' ? lead.lostReason : ''} />
               <Row label="Notes" value={lead.notes ? <span className="whitespace-pre-wrap">{lead.notes}</span> : ''} />
               <Row label="Branch" value={lead.branch?.name} />
               <Row label="Added" value={`${fmtDate(lead.createdAt)}${lead.createdBy ? ` by ${lead.createdBy.name}` : ''}`} />
@@ -177,11 +180,11 @@ export function LeadDrawer({ leadId, onClose, onEdit, onDelete, onMove, canDelet
                   </button>
                 ))}
               </div>
-              <textarea rows={2} className={inputCls + ' h-auto py-2'} placeholder="What happened? e.g. Called, will come for test on Monday"
+              <textarea rows={2} className={cn(inputCls, 'h-auto py-2')} placeholder="What happened? e.g. Called, will come for test on Monday"
                 value={note} onChange={e => setNote(e.target.value)} />
               <div className="flex items-center gap-2">
                 <label className="text-xs text-zinc-500 shrink-0">Next follow-up</label>
-                <input type="date" className={inputCls + ' w-auto'} value={nextDate} onChange={e => setNextDate(e.target.value)} />
+                <input type="date" className={cn(inputCls, 'w-auto')} value={nextDate} onChange={e => setNextDate(e.target.value)} />
                 <button onClick={saveNote} disabled={saving}
                   className="ml-auto h-9 px-4 rounded-lg text-sm font-semibold bg-violet-600 hover:bg-violet-700 text-white disabled:opacity-60 inline-flex items-center gap-2">
                   {saving && <Loader2 className="w-4 h-4 animate-spin" />} Save
@@ -200,7 +203,7 @@ export function LeadDrawer({ leadId, onClose, onEdit, onDelete, onMove, canDelet
                       <span className="absolute -left-[9px] mt-0.5 w-[18px] h-[18px] rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 flex items-center justify-center">
                         <Icon className="w-2.5 h-2.5 text-violet-600" />
                       </span>
-                      <div className="text-sm text-zinc-800 dark:text-zinc-200">{activityText(a)}</div>
+                      <div className="text-sm text-zinc-800 dark:text-zinc-200">{activityText(a, stages)}</div>
                       <p className="text-[11px] text-zinc-400 mt-0.5">{fmtDateTime(a.createdAt)}{a.user ? ` · ${a.user.name}` : ''}</p>
                     </li>
                   )

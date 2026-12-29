@@ -1,4 +1,17 @@
-export type LeadStage = 'NEW' | 'CONTACTED' | 'FOLLOW_UP' | 'TEST_BOOKED' | 'TRIAL' | 'CONVERTED' | 'LOST'
+// A stage key (defaults: NEW, CONTACTED, FOLLOW_UP, TEST_BOOKED, TRIAL, CONVERTED, LOST; admins can add more)
+export type LeadStage = string
+
+export type StageType = 'OPEN' | 'WON' | 'LOST'
+
+export interface StageDef {
+  id: string
+  key: string
+  name: string
+  color: string
+  type: StageType
+  position: number
+  leadCount?: number
+}
 
 export interface LeadUserRef { id: string; name: string }
 
@@ -82,7 +95,7 @@ export interface LeadBoardColumn { stage: LeadStage; count: number; leads: Lead[
 export interface LeadStats {
   total: number
   open: number
-  stageCounts: Record<LeadStage, number>
+  stageCounts: Record<string, number>
   todayFollowUps: number
   overdue: number
   newThisMonth: number
