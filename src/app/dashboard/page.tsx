@@ -338,8 +338,8 @@ const totalCategoryUnits = useMemo(
     {
       label: 'This Month Profit',
       value: fmtFull(stats.monthProfit ?? 0),
-      sub: `Purchase cost: ${fmtFull(stats.monthCogs ?? 0)} · Expense: ${fmtFull(stats.monthExpense ?? 0)}`
-        + (stats.profitCostMissing?.month ? ` · ⚠ ${stats.profitCostMissing.month} without purchase price` : ''),
+      // This-month profit = this month's revenue − this month's expenses
+      sub: `Revenue ${fmtFull(stats.monthRevenue ?? 0)} − Expenses ${fmtFull(stats.monthTotalExpense ?? 0)}`,
       iconBg: (stats.monthProfit ?? 0) >= 0 ? 'bg-emerald-100 dark:bg-emerald-950/40' : 'bg-destructive/10',
       icon: (stats.monthProfit ?? 0) >= 0
         ? <BarChart2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
