@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
+import { useAuth } from '@/hooks/useAuth'
+import { NoAccess } from '@/components/ui/NoAccess'
 import { getAllInvoices, deleteInvoice, bulkAssignLabel, exportInvoicesExcel, setInvoiceStatus } from '@/services/invoice.service'
 import type { InvoiceStatus } from '@/types/invoices.types'
 import { toast } from 'sonner'
@@ -49,6 +51,7 @@ function DeleteConfirmDialog({ open, onConfirm, onCancel, loading }: {
 
 export default function InvoicesPage() {
   const router = useRouter()
+  const { hasPermission } = useAuth()
 
   const [invoices,    setInvoices]    = useState<Invoice[]>([])
   const [loading,     setLoading]     = useState(true)
@@ -213,6 +216,8 @@ export default function InvoicesPage() {
     }
   }
 
+  if (!hasPermission('INVOICES', 'canView')) return <NoAccess page="Invoices" />
+
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
       <div className="max-w-7xl mx-auto px-4 py-6 sm:px-6">
@@ -240,12 +245,14 @@ export default function InvoicesPage() {
               {exporting ? <Loader2 size={16} className="animate-spin" /> : <FileSpreadsheet size={16} />}
               <span className="hidden sm:inline">{exporting ? 'Exporting…' : 'Export to Excel'}</span>
             </button>
+            {hasPermission('INVOICES', 'canCreate') && (
             <button
               onClick={() => router.push('/dashboard/invoices/create')}
               className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium transition-colors"
             >
               <Plus size={16} /> New Invoice
             </button>
+            )}
           </div>
         </div>
 

@@ -1,6 +1,7 @@
 import { useAuthStore } from '@/store/auth.store'
 import type { UserRole } from '@/types/auth.types'
 import type { ModuleKey } from '@/config/nav.config'
+import { LEGACY_PAGE_ACCESS } from '@/types/users.types'
 
 export const useAuth = () => {
   const user = useAuthStore((s) => s.user)
@@ -29,6 +30,13 @@ export const useAuth = () => {
     if (!user) return false
     if (user.role === 'SUPER_ADMIN') return true
     const perm = user.permissions?.find((p) => p.module === module)
+    // Invoices / Leads / Delivery Challans: branch admins always (as the backend);
+    // staff with no saved row keep the access they had before these permissions.
+    const legacy = LEGACY_PAGE_ACCESS[module as keyof typeof LEGACY_PAGE_ACCESS]
+    if (legacy) {
+      if (user.role === 'BRANCH_ADMIN') return true
+      return perm ? !!perm[action] : legacy[action]
+    }
     return perm?.[action] ?? false
   }
 

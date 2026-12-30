@@ -8,7 +8,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { usersService } from '@/services/users.service'
 import type { User, UserRole, Permission } from '@/types/users.types'
-import { DEFAULT_PERMISSIONS } from '@/types/users.types'
+import { DEFAULT_PERMISSIONS, LEGACY_PAGE_ACCESS, permissionsToSave } from '@/types/users.types'
 import type { Branch } from '@/types/products.types'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/hooks/useAuth'
@@ -189,7 +189,7 @@ function CreateUserModal({ branches, onClose }: { branches: Branch[]; onClose: (
     mutationFn: (v: CreateForm) => usersService.create({
       name: v.name, email: v.email, password: v.password,
       role: v.role, branchId: v.branchId || null,
-      permissions: permissions.filter(p => p.canView || p.canCreate || p.canEdit || p.canDelete),
+      permissions: permissionsToSave(permissions),
     }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['users'] }); onClose() },
   })
@@ -293,7 +293,9 @@ function EditUserModal({ user, branches, onClose }: { user: User; branches: Bran
     const existing = user.permissions ?? []
     return DEFAULT_PERMISSIONS().map(def => {
       const found = existing.find(p => p.module === def.module)
-      return found ?? def
+      // Never saved for this page yet → show the access the user has today.
+      const legacy = LEGACY_PAGE_ACCESS[def.module]
+      return found ?? (legacy ? { ...def, ...legacy } : def)
     })
   })
 
@@ -313,7 +315,7 @@ function EditUserModal({ user, branches, onClose }: { user: User; branches: Bran
       name: v.name, role: v.role,
       branchId: v.branchId || null,
       isActive: v.isActive,
-      permissions: permissions.filter(p => p.canView || p.canCreate || p.canEdit || p.canDelete),
+      permissions: permissionsToSave(permissions),
     }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['users'] }); onClose() },
   })

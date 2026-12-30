@@ -8,6 +8,7 @@ import {
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/hooks/useAuth'
+import { NoAccess } from '@/components/ui/NoAccess'
 import { useBranchFilter } from '@/hooks/useBranchFilter'
 import { Modal } from '@/components/ui/Modal'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
@@ -44,9 +45,13 @@ function StatCard({ label, value, sub, icon: Icon, tone, active, onClick }: {
 }
 
 export default function LeadsPage() {
-  const { isSuperAdmin, isBranchAdmin } = useAuth()
+  const { isSuperAdmin, isBranchAdmin, hasPermission } = useAuth()
   const { branchId } = useBranchFilter()
-  const canDelete = isSuperAdmin || isBranchAdmin
+  // Page permission LEADS; managing stages stays admin-only.
+  const isAdmin = isSuperAdmin || isBranchAdmin
+  const canDelete = hasPermission('LEADS', 'canDelete')
+  const canCreate = hasPermission('LEADS', 'canCreate')
+  const canEdit = hasPermission('LEADS', 'canEdit')
 
   const [view, setView] = useState<View>('board')
   const [searchInput, setSearchInput] = useState('')
@@ -155,6 +160,7 @@ export default function LeadsPage() {
   }
 
   const requestMove = async (id: string, stage: LeadStage, beforeId?: string, afterId?: string) => {
+    if (!canEdit) { toast.error('You do not have permission to move leads'); return }
     const current = [...columns.flatMap(c => c.leads), ...list.leads].find(l => l.id === id)
     if (findStage(stages, stage).type === 'LOST' && current?.stage !== stage) {
       setLostReason('')
@@ -188,10 +194,18 @@ export default function LeadsPage() {
     finally { setExporting(false) }
   }
 
-  const openAdd = (stage: LeadStage = stages[0]?.key ?? '') => { setEditing(null); setDefaultStage(stage); setFormOpen(true) }
-  const openEdit = (lead: Lead) => { setEditing(lead); setFormOpen(true) }
+  const openAdd = (stage: LeadStage = stages[0]?.key ?? '') => {
+    if (!canCreate) { toast.error('You do not have permission to add leads'); return }
+    setEditing(null); setDefaultStage(stage); setFormOpen(true)
+  }
+  const openEdit = (lead: Lead) => {
+    if (!canEdit) { toast.error('You do not have permission to edit leads'); return }
+    setEditing(lead); setFormOpen(true)
+  }
 
   const followFilter = (v: LeadFilters['followUp']) => { setFilters(f => ({ ...f, followUp: f.followUp === v ? undefined : v })); setPage(1) }
+
+  if (!hasPermission('LEADS', 'canView')) return <NoAccess page="Leads" />
 
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950">
@@ -209,20 +223,24 @@ export default function LeadsPage() {
             </div>
           </div>
           <div className="sm:ml-auto flex flex-wrap gap-2">
-            {canDelete && (
+            {isAdmin && (
               <button onClick={() => setStagesOpen(true)} className="h-9 px-3 rounded-lg text-sm font-medium border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 inline-flex items-center gap-1.5">
                 <Columns3 className="w-4 h-4" /> Stages
               </button>
             )}
+            {canCreate && (
             <button onClick={() => setImportOpen(true)} className="h-9 px-3 rounded-lg text-sm font-medium border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 inline-flex items-center gap-1.5">
               <Upload className="w-4 h-4" /> Import Excel
             </button>
+            )}
             <button onClick={doExport} disabled={exporting} className="h-9 px-3 rounded-lg text-sm font-medium border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 inline-flex items-center gap-1.5 disabled:opacity-60">
               {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />} Export Excel
             </button>
+            {canCreate && (
             <button onClick={() => openAdd()} className="h-9 px-4 rounded-lg text-sm font-semibold bg-violet-600 hover:bg-violet-700 text-white inline-flex items-center gap-1.5">
               <Plus className="w-4 h-4" /> Add Lead
             </button>
+            )}
           </div>
         </div>
 

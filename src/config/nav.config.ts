@@ -13,6 +13,7 @@ export type ModuleKey =
   | 'BRANCHES' | 'NOTIFICATIONS' | 'PRODUCTS' | 'CATEGORIES'
   | 'DEALERS' | 'SETTINGS' | 'SALES' | 'STOCK_TRANSFER'
   | 'ATTENDANCE' | 'INVOICES' | 'EXPENSES'
+  | 'LEADS' | 'DELIVERY_CHALLANS' | 'TASKS'
 
 export interface NavChild {
   label: string
@@ -55,13 +56,13 @@ export const navItems: NavItem[] = [
   { label: 'Dealers', href: '/dashboard/dealers', icon: Users2, module: 'DEALERS' },
 
   // Leads (enquiry pipeline) — every logged-in user, own branch
-  { label: 'Leads', href: '/dashboard/leads', icon: Target },
+  { label: 'Leads', href: '/dashboard/leads', icon: Target, module: 'LEADS' },
 
   // 5. Invoices
-  { label: 'Invoices', href: '/dashboard/invoices', icon: FileText },
+  { label: 'Invoices', href: '/dashboard/invoices', icon: FileText, module: 'INVOICES' },
 
   // Delivery challans (goods sent out; documents only) — every logged-in user, own branch
-  { label: 'Delivery Challans', href: '/dashboard/delivery-challans', icon: Truck },
+  { label: 'Delivery Challans', href: '/dashboard/delivery-challans', icon: Truck, module: 'DELIVERY_CHALLANS' },
 
   // 6. Expenses
   { label: 'Expenses', href: '/dashboard/expenses', icon: Wallet, module: 'EXPENSES' },

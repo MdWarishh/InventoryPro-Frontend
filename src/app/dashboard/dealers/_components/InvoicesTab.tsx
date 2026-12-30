@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
+import { useAuth } from '@/hooks/useAuth'
 import { createPortal } from 'react-dom'
 import {
   FileText, Plus, AlertCircle, Loader2, Eye,
@@ -249,6 +250,9 @@ function ActionDropdown({
   onView: () => void
   onEdit: () => void
 }) {
+  const { hasPermission } = useAuth()
+  const canEdit = hasPermission('INVOICES', 'canEdit')
+  const canDelete = hasPermission('INVOICES', 'canDelete')
   const [open,        setOpen]        = useState(false)
   const [downloading, setDownloading] = useState(false)
   const [coords, setCoords] = useState<{ top: number; left: number } | null>(null)
@@ -388,6 +392,7 @@ function ActionDropdown({
         {downloading ? 'Downloading...' : 'Download PDF'}
       </button>
 
+      {canEdit && (
       <button
         onClick={() => { setOpen(false); onEdit() }}
         className="flex items-center gap-2.5 w-full px-3.5 py-2.5 text-sm
@@ -399,9 +404,11 @@ function ActionDropdown({
         <Pencil size={13} className="shrink-0" />
         Edit Invoice
       </button>
+      )}
 
       <div className="border-t border-gray-100 dark:border-gray-800 my-0.5" />
 
+      {canDelete && (
       <button
         onClick={() => { setOpen(false); onDelete(inv.id) }}
         disabled={isDeleting}
@@ -417,6 +424,7 @@ function ActionDropdown({
         }
         {isDeleting ? 'Deleting...' : 'Delete'}
       </button>
+      )}
     </div>,
     document.body
   ) : null

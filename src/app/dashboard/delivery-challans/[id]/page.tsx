@@ -17,8 +17,9 @@ export default function DeliveryChallanViewPage() {
   const { id } = useParams<{ id: string }>()
   const router = useRouter()
   const search = useSearchParams()
-  const { isSuperAdmin, isBranchAdmin } = useAuth()
-  const canDelete = isSuperAdmin || isBranchAdmin
+  const { hasPermission } = useAuth()
+  const canDelete = hasPermission('DELIVERY_CHALLANS', 'canDelete')
+  const canEdit = hasPermission('DELIVERY_CHALLANS', 'canEdit')
   const [challan, setChallan] = useState<DeliveryChallan | null>(null)
   const [error, setError] = useState('')
   const [statusSaving, setStatusSaving] = useState(false)
@@ -93,15 +94,17 @@ export default function DeliveryChallanViewPage() {
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1.5">
             <span className="text-xs text-zinc-500 hidden sm:inline">Status</span>
-            <select className={cn(inputCls, 'w-44')} value={challan.status} disabled={statusSaving}
+            <select className={cn(inputCls, 'w-44')} value={challan.status} disabled={statusSaving || !canEdit}
               onChange={e => changeStatus(e.target.value as ChallanStatus)}>
               {STATUSES.map(s => <option key={s} value={s}>{STATUS_META[s].label}</option>)}
             </select>
           </div>
+{canEdit && (
           <Link href={`/dashboard/delivery-challans/${challan.id}/edit`}
             className="h-9 px-3 rounded-lg text-sm font-medium border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800 inline-flex items-center gap-1.5">
             <Pencil className="w-4 h-4" /> Edit
           </Link>
+          )}
           {canDelete && (
             <button onClick={() => setConfirmDelete(true)}
               className="h-9 px-3 rounded-lg text-sm font-medium border border-rose-200 dark:border-rose-900 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 inline-flex items-center gap-1.5">

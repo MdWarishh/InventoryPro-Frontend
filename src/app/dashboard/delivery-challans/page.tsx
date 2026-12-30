@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { Download, Eye, Loader2, Pencil, Plus, Search, Truck, X, FileDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/hooks/useAuth'
+import { NoAccess } from '@/components/ui/NoAccess'
 import { useBranchFilter } from '@/hooks/useBranchFilter'
 import { branchesService } from '@/services/branches.service'
 import { deliveryChallanService as svc, apiError } from '@/services/deliveryChallan.service'
@@ -57,7 +58,9 @@ function Stat({ label, value, sub, tone, onClick, active }: {
 
 export default function DeliveryChallansPage() {
   const router = useRouter()
-  const { isSuperAdmin } = useAuth()
+  const { isSuperAdmin, hasPermission } = useAuth()
+  const canCreate = hasPermission('DELIVERY_CHALLANS', 'canCreate')
+  const canEdit = hasPermission('DELIVERY_CHALLANS', 'canEdit')
   const { branchId: globalBranchId } = useBranchFilter()
 
   const [searchInput, setSearchInput] = useState('')
@@ -125,6 +128,8 @@ export default function DeliveryChallansPage() {
 
   const iconBtn = 'w-7 h-7 rounded-lg border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800 inline-flex items-center justify-center text-zinc-600 dark:text-zinc-300'
 
+  if (!hasPermission('DELIVERY_CHALLANS', 'canView')) return <NoAccess page="Delivery Challans" />
+
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950">
       <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-6 space-y-5">
@@ -143,9 +148,11 @@ export default function DeliveryChallansPage() {
             <button onClick={doExport} disabled={exporting} className="h-9 px-3 rounded-lg text-sm font-medium border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 inline-flex items-center gap-1.5 disabled:opacity-60">
               {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />} Export Excel
             </button>
+            {canCreate && (
             <Link href="/dashboard/delivery-challans/new" className="h-9 px-4 rounded-lg text-sm font-semibold bg-violet-600 hover:bg-violet-700 text-white inline-flex items-center gap-1.5">
               <Plus className="w-4 h-4" /> New Delivery Challan
             </Link>
+            )}
           </div>
         </div>
 
@@ -229,7 +236,7 @@ export default function DeliveryChallansPage() {
                   <tr><td colSpan={10} className="py-16 text-center"><Loader2 className="w-5 h-5 animate-spin text-zinc-400 inline" /></td></tr>
                 ) : rows.length === 0 ? (
                   <tr><td colSpan={10} className="py-16 text-center text-sm text-zinc-500">
-                    No challans here yet. <Link href="/dashboard/delivery-challans/new" className="text-violet-600 font-medium hover:underline">Create the first one</Link>
+                    No challans here yet.{canCreate && <> <Link href="/dashboard/delivery-challans/new" className="text-violet-600 font-medium hover:underline">Create the first one</Link></>}
                   </td></tr>
                 ) : rows.map(c => {
                   const meta = STATUS_META[c.status]
@@ -276,7 +283,7 @@ export default function DeliveryChallansPage() {
                       <td className="px-3 py-3">
                         <div className="flex gap-1">
                           <Link href={`/dashboard/delivery-challans/${c.id}`} title="View" className={iconBtn}><Eye className="w-3.5 h-3.5" /></Link>
-                          <Link href={`/dashboard/delivery-challans/${c.id}/edit`} title="Edit" className={iconBtn}><Pencil className="w-3.5 h-3.5" /></Link>
+                          {canEdit && <Link href={`/dashboard/delivery-challans/${c.id}/edit`} title="Edit" className={iconBtn}><Pencil className="w-3.5 h-3.5" /></Link>}
                           <button onClick={() => router.push(`/dashboard/delivery-challans/${c.id}?print=1`)} title="Download PDF" className={iconBtn}><FileDown className="w-3.5 h-3.5" /></button>
                         </div>
                       </td>

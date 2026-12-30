@@ -1,6 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
+import { useAuth } from '@/hooks/useAuth'
 import { Pencil, Trash2, Loader2, Building2, MoreVertical, Download, Eye, Tag, Check, X } from 'lucide-react'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { downloadInvoicePDF } from '@/lib/invoicePdf'
@@ -90,6 +91,9 @@ interface DropdownProps {
 }
 
 function ActionDropdown({ inv, onDelete, isDeleting, onView, onEdit, labels, onAssignLabel }: DropdownProps) {
+  const { hasPermission } = useAuth()
+  const canEdit = hasPermission('INVOICES', 'canEdit')
+  const canDelete = hasPermission('INVOICES', 'canDelete')
   const [open,          setOpen]          = useState(false)
   const [downloading,   setDownloading]   = useState(false)
   const [labelSubmenu,  setLabelSubmenu]  = useState(false)   // 👈 naya
@@ -233,6 +237,7 @@ function ActionDropdown({ inv, onDelete, isDeleting, onView, onEdit, labels, onA
                 Assign Label
               </button>
 
+              {canEdit && (
               <button
                 onClick={() => { setOpen(false); onEdit() }}
                 className="flex items-center gap-2.5 w-full px-3.5 py-2.5 text-sm
@@ -244,9 +249,11 @@ function ActionDropdown({ inv, onDelete, isDeleting, onView, onEdit, labels, onA
                 <Pencil size={13} className="shrink-0" />
                 Edit Invoice
               </button>
+              )}
 
               <div className="border-t border-gray-100 dark:border-gray-800 my-0.5" />
 
+              {canDelete && (
               <button
                 onClick={() => { setOpen(false); onDelete(inv.id) }}
                 disabled={isDeleting}
@@ -262,6 +269,7 @@ function ActionDropdown({ inv, onDelete, isDeleting, onView, onEdit, labels, onA
                 }
                 {isDeleting ? 'Deleting...' : 'Delete'}
               </button>
+              )}
             </>
           )}
         </div>
@@ -277,6 +285,8 @@ export default function InvoiceTable({
   onSetStatus, statusBusyId,
 }: Props) {
   const router = useRouter()
+  const { hasPermission } = useAuth()
+  const canRecordPayment = hasPermission('INVOICES', 'canCreate')
 
   const goToDetail = (id: string) => router.push(`/dashboard/invoices/${id}`)
   const goToEdit   = (id: string) => router.push(`/dashboard/invoices/${id}/edit`)
@@ -396,7 +406,7 @@ export default function InvoiceTable({
                       {inv.paymentMode ?? 'Cash'}
                     </span>
                   </div>
-                  {onSetStatus && inv.status && inv.status !== 'PAID' && (
+                  {onSetStatus && canRecordPayment && inv.status && inv.status !== 'PAID' && (
                     <div className="mt-1.5" onClick={e => e.stopPropagation()}>
                       <InvoiceStatusActions compact status={inv.status} busy={statusBusyId === inv.id}
                         onChange={next => onSetStatus(inv.id, next)} />

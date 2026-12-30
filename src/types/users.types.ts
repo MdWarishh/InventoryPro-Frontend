@@ -5,6 +5,7 @@ export type ModuleKey =
   | 'BRANCHES' | 'NOTIFICATIONS' | 'PRODUCTS' | 'CATEGORIES'
   | 'DEALERS' | 'SETTINGS' | 'SALES' | 'STOCK_TRANSFER'
   | 'EXPENSES' | 'ATTENDANCE' | 'TASKS'
+  | 'INVOICES' | 'LEADS' | 'DELIVERY_CHALLANS'
 
 export interface Permission {
   module: ModuleKey
@@ -83,11 +84,26 @@ export const ALL_MODULES: { key: ModuleKey; label: string; icon: string; group: 
   { key: 'SALES',          label: 'Sales',            icon: '◆',  group: 'Operations' },
   { key: 'EXPENSES',       label: 'Expenses',         icon: '₹',  group: 'Operations' },  // ← ADD
   { key: 'ATTENDANCE',     label: 'Attendance',       icon: '◷',  group: 'Operations' },  // ← ADD
+  { key: 'INVOICES',          label: 'Invoices',          icon: '▧', group: 'Billing' },
+  { key: 'DELIVERY_CHALLANS', label: 'Delivery Challans', icon: '⇢', group: 'Billing' },
+  { key: 'LEADS',             label: 'Leads',             icon: '◎', group: 'Billing' },
   { key: 'TASKS',          label: 'Tasks',            icon: '✓',  group: 'Other' },
   { key: 'MEETINGS',       label: 'Meetings',         icon: '▷',  group: 'Other' },
   { key: 'NOTIFICATIONS',  label: 'Notifications',    icon: '◐',  group: 'Other' },
   { key: 'REPORTS',        label: 'Reports',          icon: '▨',  group: 'Other' },
 ]
+
+// Invoices, Leads and Delivery Challans were open to every user before they had
+// a permission. A user with no saved row for them keeps that old access (same
+// rule as the backend), and their rows are always saved, even when all off.
+export const PAGE_MODULES: ModuleKey[] = ['INVOICES', 'LEADS', 'DELIVERY_CHALLANS']
+export const LEGACY_PAGE_ACCESS: Partial<Record<ModuleKey, Omit<Permission, 'module'>>> = {
+  INVOICES:          { canView: true, canCreate: true, canEdit: false, canDelete: false },
+  LEADS:             { canView: true, canCreate: true, canEdit: true,  canDelete: false },
+  DELIVERY_CHALLANS: { canView: true, canCreate: true, canEdit: true,  canDelete: false },
+}
+export const permissionsToSave = (perms: Permission[]) =>
+  perms.filter(p => PAGE_MODULES.includes(p.module) || p.canView || p.canCreate || p.canEdit || p.canDelete)
 
 export const DEFAULT_PERMISSIONS = (): Permission[] =>
   ALL_MODULES.map(m => ({

@@ -9,6 +9,7 @@ import type { Invoice } from '@/types/invoices.types'
 import { Printer, ChevronLeft, Loader2, Pencil, Trash2, AlertTriangle } from 'lucide-react'
 import InvoiceDocument from '../_components/InvoiceDocument'
 import { openInvoiceWhatsApp } from '@/lib/invoiceWhatsApp'
+import { useAuth } from '@/hooks/useAuth'
 
 // ── WhatsApp SVG Icon ─────────────────────────────────────────────────────────
 function WhatsAppIcon({ size = 14 }: { size?: number }) {
@@ -77,6 +78,7 @@ function DeleteDialog({
 export default function InvoiceDetailPage() {
   const { id } = useParams<{ id: string }>()
   const router  = useRouter()
+  const { hasPermission } = useAuth()
   const [invoice,  setInvoice]  = useState<Invoice | null>(null)
   const [loading,  setLoading]  = useState(true)
   const [deleting, setDeleting] = useState(false)
@@ -150,8 +152,9 @@ export default function InvoiceDetailPage() {
 
         <div className="flex items-center gap-2">
           <InvoiceStatusBadge status={invoice.status} />
-          <InvoiceStatusActions status={invoice.status} busy={statusBusy} onChange={handleStatus} />
+          {hasPermission('INVOICES', 'canCreate') && <InvoiceStatusActions status={invoice.status} busy={statusBusy} onChange={handleStatus} />}
           {/* Delete */}
+          {hasPermission('INVOICES', 'canDelete') && (
           <button
             onClick={() => setShowDeleteDialog(true)}
             disabled={deleting}
@@ -165,9 +168,11 @@ export default function InvoiceDetailPage() {
             <Trash2 size={14} />
             <span className="hidden sm:inline">Delete</span>
           </button>
+          )}
 
           {/* Edit — dealer invoice edit nahi hoti */}
         
+            {hasPermission('INVOICES', 'canEdit') && (
             <button
               onClick={() => router.push(`/dashboard/invoices/${id}/edit`)}
               className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg
@@ -178,6 +183,7 @@ export default function InvoiceDetailPage() {
               <Pencil size={14} />
               <span className="hidden sm:inline">Edit</span>
             </button>
+            )}
        
 
           {/* WhatsApp — only if phone exists */}
