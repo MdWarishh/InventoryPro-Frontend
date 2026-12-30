@@ -3,7 +3,7 @@ import {
   FileText, Users2, GitBranch, BarChart3,
   Calendar, Bell, Settings, ArrowLeftRight,
   Palette, Receipt, User, Lock,
-  SatelliteDish, CalendarDays, Wallet, ClipboardList, Target,
+  SatelliteDish, CalendarDays, Wallet, ClipboardList, Target, Truck,
 } from 'lucide-react'
 
 export type Role = 'SUPER_ADMIN' | 'BRANCH_ADMIN' | 'STAFF'
@@ -59,6 +59,9 @@ export const navItems: NavItem[] = [
 
   // 5. Invoices
   { label: 'Invoices', href: '/dashboard/invoices', icon: FileText },
+
+  // Delivery challans (goods sent out; documents only) — every logged-in user, own branch
+  { label: 'Delivery Challans', href: '/dashboard/delivery-challans', icon: Truck },
 
   // 6. Expenses
   { label: 'Expenses', href: '/dashboard/expenses', icon: Wallet, module: 'EXPENSES' },
