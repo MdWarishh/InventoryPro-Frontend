@@ -11,6 +11,7 @@ import { navItems } from '@/config/nav.config'
 import type { NavItem } from '@/config/nav.config'
 import { BranchSelector } from '@/components/shared/BranchSelector'
 import { useBranchStore } from '@/store/branch.store'
+import apiClient from '@/lib/axios'
 
 interface SidebarProps {
   collapsed: boolean
@@ -50,6 +51,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
         '/dashboard/attendance',
         '/dashboard/tasks',
       ],
+      '/dashboard/therapy': ['/dashboard/therapy'],
     }
 
     Object.entries(autoOpenPaths).forEach(([menuHref, childPaths]) => {
@@ -63,19 +65,34 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
     setOpenMenus((prev) => ({ ...prev, [href]: !prev[href] }))
   }
 
-  const visibleItems = navItems.filter((item) => {
-    if (item.module) return hasPermission(item.module, 'canView')
-    return true
-  })
+  // Therapy group: only the pages the user can open; hidden when none.
+  const visibleItems = navItems
+    .map((item) => item.filterChildren
+      ? { ...item, children: item.children?.filter((c) => !c.module || hasPermission(c.module, 'canView')) }
+      : item)
+    .filter((item) => {
+      if (item.filterChildren) return !!item.children?.length
+      if (item.module) return hasPermission(item.module, 'canView')
+      return true
+    })
+
+  // Packages needing action (ending / finished / payment due, not yet reminded)
+  const [renewals, setRenewals] = useState(0)
+  const canSeePackages = hasPermission('THERAPY_PACKAGES', 'canView')
+  useEffect(() => {
+    if (!canSeePackages) return
+    apiClient.get('/therapy/renewals/badge').then((r) => setRenewals(r.data?.data?.count ?? 0)).catch(() => {})
+  }, [canSeePackages, pathname])
 
   const getBadgeCount = (badge?: string) => {
     if (badge === 'notifications') return unreadCount
+    if (badge === 'renewals') return renewals
     return 0
   }
 
   const getParentBadge = (item: NavItem) => {
     if (item.children) {
-      return item.children.reduce((acc, c) => acc + getBadgeCount((c as NavItem).badge), 0)
+      return item.children.reduce((acc, c) => acc + getBadgeCount(c.badge), 0)
     }
     return 0
   }
@@ -233,7 +250,10 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
                               )}
                             />
                             <span className="truncate">{child.label}</span>
-                            {childActive && (
+                            {getBadgeCount(child.badge) > 0 && (
+                              <span className="ml-auto rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-semibold text-white">{getBadgeCount(child.badge)}</span>
+                            )}
+                            {childActive && getBadgeCount(child.badge) === 0 && (
                               <span className="ml-auto w-1 h-1 rounded-full bg-indigo-500" />
                             )}
                           </Link>

@@ -4,6 +4,7 @@ import {
   Calendar, Bell, Settings, ArrowLeftRight,
   Palette, Receipt, User, Lock,
   SatelliteDish, CalendarDays, Wallet, ClipboardList, Target, Truck,
+  CalendarCheck, Baby, Stethoscope, PieChart, PackageCheck, IndianRupee, SlidersHorizontal, HeartHandshake,
 } from 'lucide-react'
 
 export type Role = 'SUPER_ADMIN' | 'BRANCH_ADMIN' | 'STAFF'
@@ -22,6 +23,7 @@ export interface NavChild {
   icon: React.ElementType
   roles?: Role[]
   module?: ModuleKey
+  badge?: string
 }
 
 export interface NavItem {
@@ -32,6 +34,8 @@ export interface NavItem {
   badge?: string
   module?: ModuleKey
   children?: NavChild[]
+  /** Show the group only with the children the user can open (by module). */
+  filterChildren?: boolean
 }
 
 export const navItems: NavItem[] = [
@@ -64,6 +68,23 @@ export const navItems: NavItem[] = [
 
   // Delivery challans (goods sent out; documents only) — every logged-in user, own branch
   { label: 'Delivery Challans', href: '/dashboard/delivery-challans', icon: Truck, module: 'DELIVERY_CHALLANS' },
+
+  // Therapy clinic: sessions, children, packages, salary
+  {
+    label: 'Therapy',
+    href: '/dashboard/therapy',
+    icon: HeartHandshake,
+    filterChildren: true,
+    children: [
+      { label: "Today's Sessions",    href: '/dashboard/therapy/today',      icon: CalendarCheck,     module: 'THERAPY_SESSIONS' },
+      { label: 'Children',            href: '/dashboard/therapy/children',   icon: Baby,              module: 'CHILDREN' },
+      { label: 'Therapists',          href: '/dashboard/therapy/therapists', icon: Stethoscope,       module: 'THERAPISTS' },
+      { label: 'Sessions Overview',   href: '/dashboard/therapy/overview',   icon: PieChart,          module: 'THERAPY_SESSIONS' },
+      { label: 'Packages & Renewals', href: '/dashboard/therapy/packages',   icon: PackageCheck,      module: 'THERAPY_PACKAGES', badge: 'renewals' },
+      { label: 'Staff Salary',        href: '/dashboard/therapy/salary',     icon: IndianRupee,       module: 'PAYROLL' },
+      { label: 'Therapy Settings',    href: '/dashboard/therapy/settings',   icon: SlidersHorizontal, module: 'THERAPY_SETTINGS' },
+    ],
+  },
 
   // 6. Expenses
   { label: 'Expenses', href: '/dashboard/expenses', icon: Wallet, module: 'EXPENSES' },

@@ -5,7 +5,7 @@ export const inputCls =
   'w-full h-9 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-violet-500/40 focus:border-violet-500 disabled:bg-zinc-100 disabled:text-zinc-500 dark:disabled:bg-zinc-800'
 export const labelCls = 'block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1'
 
-export const CHALLAN_TYPES = ['Hearing Aid & Repair', 'Hearing Aid', 'Repair', 'Returnable', 'Stock Transfer', 'Demo / Trial']
+export const CHALLAN_TYPES = ['Hearing Aid & Repair', 'Hearing Aid', 'Repair', 'Returnable', 'Non-Returnable', 'Stock Transfer', 'Demo / Trial']
 
 export const STATUS_META: Record<ChallanStatus, { label: string; cls: string }> = {
   DRAFT:             { label: 'Draft',             cls: 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300' },

@@ -3,6 +3,8 @@ import type { UserRole } from '@/types/auth.types'
 import type { ModuleKey } from '@/config/nav.config'
 import { LEGACY_PAGE_ACCESS } from '@/types/users.types'
 
+const THERAPY_MODULES: ModuleKey[] = ['THERAPY_SESSIONS', 'CHILDREN', 'THERAPISTS', 'THERAPY_PACKAGES', 'PAYROLL', 'THERAPY_SETTINGS']
+
 export const useAuth = () => {
   const user = useAuthStore((s) => s.user)
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
@@ -37,6 +39,8 @@ export const useAuth = () => {
       if (user.role === 'BRANCH_ADMIN') return true
       return perm ? !!perm[action] : legacy[action]
     }
+    // Therapy pages: branch admins always (as the backend); staff need a saved row.
+    if (THERAPY_MODULES.includes(module) && user.role === 'BRANCH_ADMIN') return true
     return perm?.[action] ?? false
   }
 
