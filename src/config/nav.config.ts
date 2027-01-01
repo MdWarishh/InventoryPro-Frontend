@@ -14,6 +14,7 @@ export type ModuleKey =
   | 'DEALERS' | 'SETTINGS' | 'SALES' | 'STOCK_TRANSFER'
   | 'ATTENDANCE' | 'INVOICES' | 'EXPENSES'
   | 'LEADS' | 'DELIVERY_CHALLANS' | 'TASKS'
+  | 'THERAPY_SESSIONS' | 'CHILDREN' | 'THERAPISTS' | 'THERAPY_PACKAGES' | 'PAYROLL' | 'THERAPY_SETTINGS'
 
 export interface NavChild {
   label: string

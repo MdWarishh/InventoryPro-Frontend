@@ -16,13 +16,14 @@ const PERM_KEYS: { key: keyof Omit<Permission, 'module'>; label: string; short: 
   { key: 'canDelete', label: 'Delete', short: 'D' },
 ]
 
-const GROUPS = ['Core', 'Catalog', 'Operations', 'Billing', 'Other']
+const GROUPS = ['Core', 'Catalog', 'Operations', 'Billing', 'Therapy', 'Other']
 
 const GROUP_COLORS: Record<string, { dot: string; label: string; header: string }> = {
   Core:       { dot: 'bg-violet-500',  label: 'text-violet-700 dark:text-violet-400',  header: 'bg-violet-50 dark:bg-violet-900/20 border-violet-100 dark:border-violet-800/40' },
   Catalog:    { dot: 'bg-sky-500',     label: 'text-sky-700 dark:text-sky-400',        header: 'bg-sky-50 dark:bg-sky-900/20 border-sky-100 dark:border-sky-800/40' },
   Operations: { dot: 'bg-emerald-500', label: 'text-emerald-700 dark:text-emerald-400',header: 'bg-emerald-50 dark:bg-emerald-900/20 border-emerald-100 dark:border-emerald-800/40' },
   Billing:    { dot: 'bg-rose-500',    label: 'text-rose-700 dark:text-rose-400',      header: 'bg-rose-50 dark:bg-rose-900/20 border-rose-100 dark:border-rose-800/40' },
+  Therapy:    { dot: 'bg-teal-500',    label: 'text-teal-700 dark:text-teal-400',      header: 'bg-teal-50 dark:bg-teal-900/20 border-teal-100 dark:border-teal-800/40' },
   Other:      { dot: 'bg-amber-500',   label: 'text-amber-700 dark:text-amber-400',    header: 'bg-amber-50 dark:bg-amber-900/20 border-amber-100 dark:border-amber-800/40' },
 }
 

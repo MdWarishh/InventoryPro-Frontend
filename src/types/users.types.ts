@@ -6,6 +6,7 @@ export type ModuleKey =
   | 'DEALERS' | 'SETTINGS' | 'SALES' | 'STOCK_TRANSFER'
   | 'EXPENSES' | 'ATTENDANCE' | 'TASKS'
   | 'INVOICES' | 'LEADS' | 'DELIVERY_CHALLANS'
+  | 'THERAPY_SESSIONS' | 'CHILDREN' | 'THERAPISTS' | 'THERAPY_PACKAGES' | 'PAYROLL' | 'THERAPY_SETTINGS'
 
 export interface Permission {
   module: ModuleKey
@@ -87,6 +88,12 @@ export const ALL_MODULES: { key: ModuleKey; label: string; icon: string; group: 
   { key: 'INVOICES',          label: 'Invoices',          icon: '▧', group: 'Billing' },
   { key: 'DELIVERY_CHALLANS', label: 'Delivery Challans', icon: '⇢', group: 'Billing' },
   { key: 'LEADS',             label: 'Leads',             icon: '◎', group: 'Billing' },
+  { key: 'THERAPY_SESSIONS',  label: "Today's Sessions",  icon: '◴', group: 'Therapy' },
+  { key: 'CHILDREN',          label: 'Children',          icon: '☺', group: 'Therapy' },
+  { key: 'THERAPISTS',        label: 'Therapists',        icon: '✚', group: 'Therapy' },
+  { key: 'THERAPY_PACKAGES',  label: 'Packages & Payments', icon: '▣', group: 'Therapy' },
+  { key: 'PAYROLL',           label: 'Staff Salary',      icon: '₹', group: 'Therapy' },
+  { key: 'THERAPY_SETTINGS',  label: 'Therapy Settings',  icon: '⚙', group: 'Therapy' },
   { key: 'TASKS',          label: 'Tasks',            icon: '✓',  group: 'Other' },
   { key: 'MEETINGS',       label: 'Meetings',         icon: '▷',  group: 'Other' },
   { key: 'NOTIFICATIONS',  label: 'Notifications',    icon: '◐',  group: 'Other' },
