@@ -4,7 +4,7 @@ import {
   Calendar, Bell, Settings, ArrowLeftRight,
   Palette, Receipt, User, Lock,
   SatelliteDish, CalendarDays, Wallet, ClipboardList, Target, Truck,
-  CalendarCheck, Baby, Stethoscope, PieChart, PackageCheck, IndianRupee, SlidersHorizontal, HeartHandshake,
+  CalendarCheck, Baby, Stethoscope, PieChart, PackageCheck, IndianRupee, SlidersHorizontal, HeartHandshake, FileUp,
 } from 'lucide-react'
 
 export type Role = 'SUPER_ADMIN' | 'BRANCH_ADMIN' | 'STAFF'
@@ -83,6 +83,7 @@ export const navItems: NavItem[] = [
       { label: 'Packages & Renewals', href: '/dashboard/therapy/packages',   icon: PackageCheck,      module: 'THERAPY_PACKAGES', badge: 'renewals' },
       { label: 'Staff Salary',        href: '/dashboard/therapy/salary',     icon: IndianRupee,       module: 'PAYROLL' },
       { label: 'Therapy Settings',    href: '/dashboard/therapy/settings',   icon: SlidersHorizontal, module: 'THERAPY_SETTINGS' },
+      { label: 'Import from Sheet',   href: '/dashboard/therapy/import',     icon: FileUp, module: 'THERAPY_SETTINGS' },
     ],
   },
 

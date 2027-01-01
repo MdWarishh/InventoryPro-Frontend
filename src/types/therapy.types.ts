@@ -159,3 +159,16 @@ export interface StaffSalary {
   staff: StaffMember[]
   rules: { perDayDivisor: number; paidLeavesPerMonth: number; incentivePerAdmissionPaise: number }
 }
+
+// Google Sheet import
+export interface ImportCount { name: string; count: number }
+export interface ImportAnalysis {
+  total: number; ready: number; missing: number; badDateCount: number; badDates: { line: number; value: string }[]
+  unknownTherapists: ImportCount[]; unknownTherapies: ImportCount[]
+  unknownChildren: (ImportCount & { suggestions: { id: string; code: string; name: string; parentName?: string | null }[] })[]
+  from: string | null; to: string | null
+  perMonth: { month: string; byTherapist: Record<string, number>; total: number }[]
+  therapists: { id: string; name: string; code?: string }[]; types: { id: string; name: string }[]
+  attendance: Record<string, number>
+}
+export interface ImportResult { imported: number; duplicates: number; locked: number; skipped: number; errors: { line: number; message: string }[]; childrenCreated: { raw: string; id: string; code: string }[] }

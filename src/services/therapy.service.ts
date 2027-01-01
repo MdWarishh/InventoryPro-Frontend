@@ -2,7 +2,7 @@ import apiClient from '@/lib/axios'
 import type {
   TherapyType, Therapist, Child, Schedule, Session, TodayData, Preview, ChildProfile, TherapistProfile, Overview,
   Renewals, TherapyPackage, Payment, WhatsAppMessage, TherapySettings, PayrollDashboard, TherapistSalary, StaffSalary,
-  StaffMember, Goal, ProgressNote, PayTerm,
+  StaffMember, Goal, ProgressNote, PayTerm, ImportAnalysis, ImportResult,
 } from '@/types/therapy.types'
 
 function qs(params: object = {}) {
@@ -20,6 +20,8 @@ export const apiError = (e: unknown, fallback = 'Something went wrong') =>
 export const therapyApi = {
   settings: () => get<TherapySettings>('/therapy/settings'),
   saveSettings: (b: Partial<TherapySettings>) => put<TherapySettings>('/therapy/settings', b),
+  importAnalyse: (b: object) => post<ImportAnalysis>('/therapy/import/analyse', b),
+  importCommit: (b: object) => post<ImportResult>('/therapy/import/commit', b),
 
   types: (all = false) => get<TherapyType[]>('/therapy/therapy-types', all ? { all: 1 } : {}),
   createType: (b: object) => post<TherapyType>('/therapy/therapy-types', b),
